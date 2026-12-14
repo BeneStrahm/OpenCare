@@ -30,6 +30,33 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const AUTH_EXPIRED_EVENT = 'opencare:auth-expired';
 const IS_DEMO = Boolean(import.meta.env.VITE_DEMO);
+// Anmeldung verlaengern: Token gilt 7 Tage (server/src/middleware/auth.ts).
+// Ist es aelter als einen Tag, holt die App ein neues. Wer die App mindestens
+// einmal pro Woche oeffnet, bleibt so angemeldet.
+const TOKEN_RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+const TOKEN_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+/** Ausstellungszeit (iat) aus dem Token lesen, ohne Pruefung (die macht der Server). */
+const tokenIssuedAtMs = (token: string): number | null => {
+    try {
+        const part = token.split('.')[1];
+        if (!part) return null;
+        const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+        const iat = JSON.parse(json)?.iat;
+        return typeof iat === 'number' ? iat * 1000 : null;
+    } catch {
+        return null;
+    }
+};
+
+const readStoredUser = (): User | null => {
+    try {
+        const raw = localStorage.getItem('user');
+        return raw ? (JSON.parse(raw) as User) : null;
+    } catch {
+        return null;
+    }
+};
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
@@ -77,8 +104,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                     clearSession();
                 }
             } catch (error) {
+                // Server nicht erreichbar (offline, Neustart): angemeldet bleiben
+                // und den gespeicherten Nutzer zeigen. Ein abgelaufenes Token (401)
+                // meldet api.ts ueber AUTH_EXPIRED_EVENT, das meldet dann ab.
                 console.error('Failed to restore session:', error);
-                clearSession();
+                const stored = api.getToken() ? readStoredUser() : null;
+                if (stored && mounted) {
+                    setUser(stored);
+                } else {
+                    clearSession();
+                }
             } finally {
                 if (mounted) {
                     setLoading(false);
@@ -86,10 +121,38 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             }
         };
 
-        void bootstrapSession();
+        const renewTokenIfDue = async () => {
+            if (IS_DEMO || !navigator.onLine) return;
+            const token = api.getToken();
+            if (!token) return;
+            const issuedAt = tokenIssuedAtMs(token);
+            if (issuedAt !== null && Date.now() - issuedAt < TOKEN_RENEW_AFTER_MS) return;
+            try {
+                const response = await api.refreshToken();
+                if (mounted && response.success && response.user) {
+                    setUser(response.user);
+                    localStorage.setItem('user', JSON.stringify(response.user));
+                }
+            } catch (error) {
+                // Kein Netz oder Serverfehler: spaeter erneut versuchen.
+                console.warn('[auth] token renewal failed:', error);
+            }
+        };
+
+        void bootstrapSession().then(renewTokenIfDue);
+        const renewTimer = window.setInterval(() => void renewTokenIfDue(), TOKEN_CHECK_INTERVAL_MS);
+        const onOnline = () => void renewTokenIfDue();
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') void renewTokenIfDue();
+        };
+        window.addEventListener('online', onOnline);
+        document.addEventListener('visibilitychange', onVisible);
 
         return () => {
             mounted = false;
+            window.clearInterval(renewTimer);
+            window.removeEventListener('online', onOnline);
+            document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
         };
     }, []);
