@@ -66,6 +66,40 @@ interface EventFlags {
     travel_needed?: boolean | null;
 }
 
+/**
+ * Bereitschaft: wer aus dem Kreis zuständig ist. Immer ganztägig, ohne Erinnerung und Fahrt.
+ * Die betreute Person bekommt sie nur bei offenem Teambereich (routes/events.ts).
+ */
+export const STANDBY_CATEGORY = 'standby';
+
+/** Ganztägig: Bereitschaft immer, Arzttermine nie (Uhrzeit nötig, Arztgespräch hängt daran). */
+export const isAllDayEvent = (category: unknown, flag: unknown): boolean =>
+    category === STANDBY_CATEGORY || (category !== 'doctor' && flag === true);
+
+/**
+ * Eingabe eines Termins für „Ganztägig“ vereinheitlichen: 00:00 bis 23:59 am Tag des Beginns,
+ * keine Erinnerung, keine Fahrt. `existing` ist der gespeicherte Termin beim Ändern.
+ */
+export const applyAllDay = (
+    body: Record<string, any>,
+    existing?: { category?: unknown; all_day?: unknown; start_time?: unknown }
+): Record<string, any> => {
+    const category = body.category ?? existing?.category;
+    const flag = body.all_day !== undefined ? body.all_day : existing?.all_day;
+    if (!isAllDayEvent(category, flag)) return { ...body, all_day: false };
+    const start = body.start_time ?? existing?.start_time;
+    const day = typeof start === 'string' ? /^\d{4}-\d{2}-\d{2}/.exec(start)?.[0] : undefined;
+    return {
+        ...body,
+        all_day: true,
+        // Ohne lesbares Datum bleibt der Wert stehen, die Route meldet dann den Fehler.
+        ...(day ? { start_time: `${day}T00:00:00`, end_time: `${day}T23:59:00` } : {}),
+        reminder_30min: false,
+        reminder_1hour: false,
+        travel_needed: false,
+    };
+};
+
 const hasItems = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
 
 /** Teilnehmende sind aktiv: Kästchen an, oder (alter Termin) es sind welche eingetragen. */

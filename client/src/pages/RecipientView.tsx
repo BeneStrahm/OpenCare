@@ -128,6 +128,8 @@ interface CalendarEvent {
     description: string | null;
     start_time: string;
     end_time: string | null;
+    /** Ganztägig: ohne Uhrzeit anzeigen */
+    all_day?: boolean;
     member_ids?: string[];
     members_data?: EventMember[];
     guests?: string[];
@@ -289,7 +291,7 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
     }, []);
 
     const [intakes, setIntakes] = useState<Intake[]>([]);
-    const [events, setEvents] = useState<CalendarEvent[]>([]);
+    const [loadedEvents, setLoadedEvents] = useState<CalendarEvent[]>([]);
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [heat, setHeat] = useState<Heatwave | null>(null);
     // Hitze-Meldung mit OK weggetippt: Tag (YYYY-MM-DD), gespeichert am Konto
@@ -440,7 +442,7 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
         if (medsOn) jobs.push(loadIntakes());
         if (calendarOn) {
             jobs.push(api.get<{ success: boolean; data: CalendarEvent[] }>(`/api/events?from=${day}&to=${day}`)
-                .then((res) => setEvents(res.data ?? [])));
+                .then((res) => setLoadedEvents(res.data ?? [])));
             jobs.push(loadOwnEvents());
         }
         if (contactsOn) {
@@ -992,6 +994,7 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
         api.setTeamToken(null);
         setTeam(null);
         setTeamWin(null);
+        setEventCard((card) => (card?.category === 'standby' ? null : card));
         void loadTeamInfo();
     }, [loadTeamInfo]);
 
@@ -1024,6 +1027,14 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
             events.forEach((name) => window.removeEventListener(name, onActivity, { capture: true }));
         };
     }, [team, closeTeam, loadTeamInfo]);
+    // Beim Oeffnen Termine neu laden: jetzt kommt auch die Bereitschaft mit.
+    const teamOpen = team !== null;
+    useEffect(() => {
+        if (!teamOpen) return;
+        void load();
+        void loadApptDay();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [teamOpen]);
     // Verlassen der Ansicht schliesst den Teambereich.
     useEffect(() => () => { api.setTeamToken(null); }, []);
 
@@ -1064,10 +1075,14 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
     // (dort erscheinen auch die selbst angelegten Termine, Kategorie "Sonstige").
     // E68 (Übergang): solange SPLIT_VISITORS aus ist, stehen alle Einträge unter "Termine".
     const VISIT_CATEGORIES: string[] = SPLIT_VISITORS ? ['visit', 'nurse', 'aide'] : [];
+    // Bereitschaft nur bei offenem Teambereich. Der Server schickt sie sonst nicht mit; hier noch einmal,
+    // damit sie beim Schliessen sofort verschwindet, auch ohne Internet.
+    const mayShow = (e: CalendarEvent) => Boolean(team) || e.category !== 'standby';
+    const events = loadedEvents.filter(mayShow);
     const visitorEvents = events.filter((e) => VISIT_CATEGORIES.includes(e.category));
     const appointmentEvents = events.filter((e) => !VISIT_CATEGORIES.includes(e.category));
     // Fenster "Termine": heute aus `events`, andere Tage aus dem eigenen Abruf.
-    const windowEvents = apptOffset === 0 ? appointmentEvents : (apptEvents ?? []).filter((e) => !VISIT_CATEGORIES.includes(e.category));
+    const windowEvents = apptOffset === 0 ? appointmentEvents : (apptEvents ?? []).filter((e) => mayShow(e) && !VISIT_CATEGORIES.includes(e.category));
     const apptDateLabel = new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).format(apptDate);
     const heatActive = Boolean(heat?.enabled && heat?.active);
     // Block E: Messwert-Erinnerung zeigen, sobald die Uhrzeit erreicht ist und solange kein passender Wert da ist
@@ -1081,7 +1096,7 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
     // Gesundheitswert von heute fehlt (egal zu welcher Erinnerungszeit) oder ein Termin von heute ist
     // noch nicht vorbei. Nie aufzaehlen, nie vorwerfen.
     const showReview = now.getHours() >= REVIEW_FROM_HOUR;
-    const eventAhead = events.some((e) => (clockDate(e.end_time || e.start_time)?.getTime() ?? 0) > now.getTime());
+    const eventAhead = events.some((e) => !e.all_day && (clockDate(e.end_time || e.start_time)?.getTime() ?? 0) > now.getTime());
     const somethingOpen = (medsOn && intakes.some(isOpen)) || (healthOn && openVitals.length > 0) || (calendarOn && eventAhead);
     const praiseNumber = (Number(day.replace(/-/g, '')) % 3) + 1;
     // Nur das Lob: steht noch etwas an, erscheint kein Rueckblick (14. November, Wunsch von Benedikt).
@@ -1089,12 +1104,13 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
     const heatRed = heat?.level === 'red';
 
     const timeRange = (e: CalendarEvent) =>
-        e.end_time ? `${clockOf(e.start_time)} – ${clockOf(e.end_time)}` : clockOf(e.start_time);
+        e.all_day ? t('simpleView:event.allDay') : e.end_time ? `${clockOf(e.start_time)} – ${clockOf(e.end_time)}` : clockOf(e.start_time);
     /** Terminkarte (Figma-Komponente "Terminkarte", 48, 49, A16): "22. November 2026, 15:00 – 15:30 Uhr" */
     const dateTimeText = (e: CalendarEvent) => {
         const start = clockDate(e.start_time);
         if (!start) return timeRange(e);
         const date = new Intl.DateTimeFormat(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(start);
+        if (e.all_day) return `${date}, ${timeRange(e)}`;
         return t('simpleView:event.dateTimeValue', { date, time: timeRange(e) });
     };
     /** Wer dabei ist: nur wenn "Jemand muss mitkommen" aktiv ist (eventExtras.ts). */
@@ -1407,6 +1423,8 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
     // Termine: ab 1 Stunde vor Beginn (bei Fahrt vor der Abfahrt) bis zum Ende, ohne Endzeit bis 1 Stunde nach Beginn.
     const NOTICE_HOUR_MS = 60 * 60_000;
     const noticeEvents = calendarOn ? appointmentEvents.filter((e) => {
+        // Ganztägig: kein Beginn, an den man erinnern könnte.
+        if (e.all_day) return false;
         const start = clockDate(e.start_time);
         if (!start) return false;
         const from = start.getTime() - (e.travel_to_minutes ?? 0) * 60_000 - NOTICE_HOUR_MS;
@@ -1951,9 +1969,10 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
                                             className="flex w-full items-center gap-4 rounded-2xl p-4 text-left"
                                             style={{ backgroundColor: C.card, color: C.text, border: `2px solid ${C.border}` }}
                                         >
-                                            <span className="shrink-0 font-bold tabular-nums" style={{ ...fs(24), color: C.blueDark }}>{clockOf(e.start_time)}</span>
+                                            <span className="shrink-0 font-bold tabular-nums" style={{ ...fs(24), color: C.blueDark }}>{e.all_day ? timeRange(e) : clockOf(e.start_time)}</span>
                                             <span className="min-w-0 flex-1">
                                                 <span className="block font-bold" style={fs(23)}>{e.title}</span>
+                                                {e.category === 'standby' && <span className="block" style={{ ...fs(19), color: C.muted }}>{peopleOf(e).join(', ')}</span>}
                                                 {e.location && <span className="block" style={{ ...fs(19), color: C.muted }}>{e.location}</span>}
                                             </span>
                                             <ChevronRight className="h-8 w-8 shrink-0" style={{ color: C.blue }} aria-hidden="true" />
@@ -2355,7 +2374,7 @@ const RecipientView: React.FC<RecipientViewProps> = ({ circle }) => {
                             {travel && e.travel_to_minutes == null && e.travel_back_minutes == null && row(Car, t('simpleView:event.travel'), (
                                 <span className="block font-bold">{driverText(e.driver_to)}</span>
                             ))}
-                            {people.length > 0 && row(Users, t('simpleView:event.companion'), <span className="font-bold">{people.join(', ')}</span>)}
+                            {people.length > 0 && row(Users, t(e.category === 'standby' ? 'simpleView:event.standby' : 'simpleView:event.companion'), <span className="font-bold">{people.join(', ')}</span>)}
                             {e.take_along && row(Backpack, t('simpleView:event.takeAlong'), <span className="whitespace-pre-wrap font-bold">{e.take_along}</span>)}
                             {e.description && <p className="whitespace-pre-wrap" style={fs(21)}>{e.description}</p>}
                         </section>

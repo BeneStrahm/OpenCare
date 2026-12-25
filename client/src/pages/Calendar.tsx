@@ -25,16 +25,17 @@ import { useWebSocketUpdates } from '../hooks/useWebSocketUpdates';
 import { dateLocale, formatClock } from '../i18n/format';
 import {
     NEW_EVENT_DEFAULTS, NEW_EVENT_TRAVEL_MINUTES, TRAVEL_MAX_MINUTES, TRAVEL_MIN_MINUTES,
-    addParticipant, findConflicts, hasExtraDetails, longDatePattern, shiftClock, stepTravel,
+    addParticipant, findConflicts, hasExtraDetails, isAllDayForm, longDatePattern, shiftClock, stepTravel, visibleFields,
 } from '../lib/calendarForm';
 import { PersonCombobox } from '../components/calendar/PersonCombobox';
 
 // ─── Domain types ─────────────────────────────────────────────────────────────
 
 // E60: "doctor" (Arzt) neben "medical", gleiche Farbe.
-type EventCategory = 'visit' | 'medical' | 'doctor' | 'nurse' | 'aide' | 'other';
+// "standby" (Bereitschaft): wer aus dem Kreis zuständig ist, immer ganztägig, nur admin und family.
+type EventCategory = 'visit' | 'medical' | 'doctor' | 'nurse' | 'aide' | 'standby' | 'other';
 
-const CATEGORIES: EventCategory[] = ['visit', 'doctor', 'medical', 'nurse', 'aide', 'other'];
+const CATEGORIES: EventCategory[] = ['visit', 'doctor', 'medical', 'nurse', 'aide', 'standby', 'other'];
 /** Categories a professional can create and manage (their own care visits). */
 const PRO_CATEGORIES: EventCategory[] = ['visit', 'nurse', 'aide'];
 
@@ -45,6 +46,7 @@ const CATEGORY_DOT: Record<EventCategory, string> = {
     doctor: 'bg-info',
     nurse: 'bg-peach',
     aide: 'bg-warning',
+    standby: 'bg-foreground',
     other: 'bg-muted-foreground',
 };
 const CATEGORY_CHIP: Record<EventCategory, string> = {
@@ -53,6 +55,7 @@ const CATEGORY_CHIP: Record<EventCategory, string> = {
     doctor: 'bg-info/10',
     nurse: 'bg-peach/10',
     aide: 'bg-warning/10',
+    standby: 'border border-input bg-card',
     other: 'bg-surface-2',
 };
 
@@ -71,6 +74,10 @@ interface EventOccurrence {
     category: EventCategory;
     start_time: string; // naive local "YYYY-MM-DDTHH:mm:ss"
     end_time: string | null;
+    /** Ganztägig: ohne Uhrzeit anzeigen */
+    all_day?: boolean;
+    /** Beginn der ganzen Serie (start_time ist der Beginn dieses Vorkommens) */
+    series_start?: string;
     location?: string | null;
     rrule?: string | null;
     member_ids: string[];
@@ -317,6 +324,8 @@ const FormSection: React.FC<{
 interface EventForm {
     title: string;
     category: EventCategory;
+    /** Kästchen „Ganztägig“. Bei Bereitschaft gilt es immer (isAllDayForm). */
+    allDay: boolean;
     date: string;       // yyyy-MM-dd
     startTime: string;  // HH:mm
     endTime: string;    // HH:mm or ''
@@ -344,6 +353,7 @@ interface EventForm {
 const emptyForm = (): EventForm => ({
     title: '',
     category: 'other',
+    allDay: false,
     date: format(new Date(), 'yyyy-MM-dd'),
     startTime: '09:00',
     location: '',
@@ -568,6 +578,8 @@ const Calendar: React.FC = () => {
     }, [dialogOpen, formData.date, activeCircle?.id]);
 
     const conflicts = useMemo(() => {
+        // Ganztägige Einträge belegen keine Uhrzeit.
+        if (isAllDayForm(formData.category, formData.allDay)) return [];
         if (!formData.startTime || !/^\d{4}-\d{2}-\d{2}$/.test(formData.date)) return [];
         const candidate = {
             start_time: `${formData.date}T${formData.startTime}:00`,
@@ -577,7 +589,7 @@ const Calendar: React.FC = () => {
         };
         return findConflicts(candidate, formDayEvents, editingId)
             .sort((a, b) => a.start_time.localeCompare(b.start_time));
-    }, [formData.date, formData.startTime, formData.endTime, formData.travelTo, formData.travelBack, formData.travelNeeded, formDayEvents, editingId]);
+    }, [formData.category, formData.allDay, formData.date, formData.startTime, formData.endTime, formData.travelTo, formData.travelBack, formData.travelNeeded, formDayEvents, editingId]);
 
     // ── Derived ───────────────────────────────────────────────────────────────
     const occurrencesByDay = useMemo(() => {
@@ -625,9 +637,11 @@ const Calendar: React.FC = () => {
     const formFromOccurrence = (occ: EventOccurrence): EventForm => ({
         title: occ.title,
         category: occ.category,
+        allDay: occ.all_day === true,
         date: occ.start_time.slice(0, 10),
-        startTime: timeOf(occ.start_time),
-        endTime: timeOf(occ.end_time),
+        // Ganztägig: übliche Vorgaben, falls das Kästchen wieder abgewählt wird.
+        startTime: occ.all_day ? emptyForm().startTime : timeOf(occ.start_time),
+        endTime: occ.all_day ? '' : timeOf(occ.end_time),
         location: occ.location || '',
         member_ids: occ.member_ids || [],
         guests: occ.guests || [],
@@ -641,7 +655,7 @@ const Calendar: React.FC = () => {
         companionNeeded: isCompanionActive(occ),
         travelNeeded: isTravelActive(occ),
         reminder_30min: occ.reminder_30min,
-        reminder_1hour: occ.reminder_1hour,
+        reminder_1hour: occ.all_day ? NEW_EVENT_DEFAULTS.reminder_1hour : occ.reminder_1hour,
         recurrence: parseRRuleToForm(occ.rrule),
     });
 
@@ -651,7 +665,11 @@ const Calendar: React.FC = () => {
         setFormData(form);
         setPersonInput('');
         // Ort und Teilnehmende stehen jetzt außerhalb von „Weitere Angaben“.
-        setShowMore(hasExtraDetails({ ...form, location: '', member_ids: [] }));
+        // Mehrere ganze Tage stehen schon oben im Feld „Bis“.
+        const severalDays = isAllDayForm(form.category, form.allDay) && form.recurrence.freq === 'DAILY';
+        setShowMore(hasExtraDetails({
+            ...form, location: '', member_ids: [], recurrence: severalDays ? { freq: '' } : form.recurrence,
+        }));
         setShowTakeAlong(form.takeAlong.trim() !== '');
         setError('');
         setDialogOpen(true);
@@ -660,7 +678,11 @@ const Calendar: React.FC = () => {
     const openEdit = (occ: EventOccurrence) => {
         setEditingId(occ.id);
         setEditingRecurring(occ.is_recurring);
-        openFormWith(formFromOccurrence(occ));
+        const form = formFromOccurrence(occ);
+        // Mehrere ganze Tage: immer ab dem ersten Tag bearbeiten, auch wenn ein späterer angetippt wurde.
+        openFormWith(occ.all_day && occ.is_recurring && occ.series_start
+            ? { ...form, date: occ.series_start.slice(0, 10) }
+            : form);
     };
 
     // Duplizieren: Formular „Neuer Termin“ mit allen Angaben und gleichem Datum.
@@ -671,6 +693,37 @@ const Calendar: React.FC = () => {
         openFormWith({ ...formFromOccurrence(occ), recurrence: emptyForm().recurrence });
     };
 
+    // ── Formular je Kategorie ─────────────────────────────────────────────────
+    const isStandby = formData.category === 'standby';
+    const allDay = isAllDayForm(formData.category, formData.allDay);
+    const fields = visibleFields(formData);
+
+    /** Hinweis passend zur Kategorie, sonst der allgemeine Text. */
+    const hint = (field: string, fallback: string): string =>
+        t(`calendar:form.hints.${formData.category}.${field}`, { defaultValue: t(fallback) });
+
+    // Bereitschaft braucht keinen eigenen Titel: vorausfüllen, beim Wechsel wieder entfernen.
+    const selectCategory = (category: EventCategory) => {
+        const standbyTitle = t('calendar:categories.standby');
+        // Aus mehreren ganzen Tagen wird ein Termin mit Uhrzeit: die Wiederholung sichtbar machen.
+        if (allDay && !isAllDayForm(category, formData.allDay) && formData.recurrence.freq) setShowMore(true);
+        setFormData((prev) => ({
+            ...prev,
+            category,
+            title: category === 'standby'
+                ? prev.title.trim() || standbyTitle
+                : prev.title === standbyTitle ? '' : prev.title,
+        }));
+    };
+
+    /** „Bis“ bei ganzen Tagen: jeden Tag bis zu diesem Datum. */
+    const setLastDay = (value: string) => {
+        setFormData((prev) => ({
+            ...prev,
+            recurrence: { freq: value ? 'DAILY' : '', byDays: [], until: value },
+        }));
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
@@ -679,11 +732,19 @@ const Calendar: React.FC = () => {
             setError(t('calendar:errors.titleRequired'));
             return;
         }
-        if (!formData.date || !formData.startTime) {
+        if (!formData.date) {
+            setError(t(allDay ? 'calendar:errors.dateRequired' : 'calendar:errors.startRequired'));
+            return;
+        }
+        if (!allDay && !formData.startTime) {
             setError(t('calendar:errors.startRequired'));
             return;
         }
-        if (formData.endTime && formData.endTime < formData.startTime) {
+        if (allDay && formData.recurrence.freq && formData.recurrence.until && formData.recurrence.until < formData.date) {
+            setError(t('calendar:errors.untilBeforeStart'));
+            return;
+        }
+        if (!allDay && formData.endTime && formData.endTime < formData.startTime) {
             setError(t('calendar:errors.endAfterStart'));
             return;
         }
@@ -692,14 +753,23 @@ const Calendar: React.FC = () => {
         // Abgehakte Kästchen klappen nur ein: Teilnehmende und Fahrt bleiben gespeichert,
         // gelten aber als nicht aktiv (keine Anzeige, keine Erinnerung vor der Abfahrt).
         const people = addParticipant(formData, personInput, members);
+        if (isStandby && people.member_ids.length === 0 && people.guests.length === 0) {
+            setError(t('calendar:errors.standbyPerson'));
+            return;
+        }
+        // „Bis“ am selben Tag ist ein einzelner Tag, keine Wiederholung.
+        const singleDay = allDay && formData.recurrence.freq === 'DAILY' && formData.recurrence.until === formData.date;
         const travelTo = formData.travelTo;
         const travelBack = formData.travelBack;
 
         const payload = {
             title: formData.title.trim(),
             category: formData.category,
-            start_time: `${formData.date}T${formData.startTime}:00`,
-            end_time: formData.endTime ? `${formData.date}T${formData.endTime}:00` : null,
+            all_day: allDay,
+            start_time: `${formData.date}T${allDay ? '00:00' : formData.startTime}:00`,
+            end_time: allDay
+                ? `${formData.date}T23:59:00`
+                : formData.endTime ? `${formData.date}T${formData.endTime}:00` : null,
             location: formData.location,
             notes: formData.notes,
             member_ids: people.member_ids,
@@ -709,11 +779,11 @@ const Calendar: React.FC = () => {
             driver_to: travelTo === null ? null : formData.driverTo,
             driver_back: travelBack === null ? null : formData.driverBack,
             take_along: formData.takeAlong,
-            companion_needed: formData.companionNeeded,
-            travel_needed: formData.travelNeeded,
-            reminder_30min: formData.reminder_30min,
-            reminder_1hour: formData.reminder_1hour,
-            rrule: buildRRule(formData.recurrence),
+            companion_needed: isStandby || formData.companionNeeded,
+            travel_needed: !allDay && formData.travelNeeded,
+            reminder_30min: !allDay && formData.reminder_30min,
+            reminder_1hour: !allDay && formData.reminder_1hour,
+            rrule: singleDay ? null : buildRRule(formData.recurrence),
         };
 
         setSaving(true);
@@ -788,7 +858,7 @@ const Calendar: React.FC = () => {
         setSelected(null);
         setMoveTarget(occ);
         setMoveDate(occ.start_time.slice(0, 10));
-        setMoveTime(timeOf(occ.start_time));
+        setMoveTime(timeOf(occ.start_time)); // ganztägig: 00:00, das Feld ist dann ausgeblendet
         setError('');
     };
 
@@ -904,7 +974,15 @@ const Calendar: React.FC = () => {
 
     // ── Rendering helpers ─────────────────────────────────────────────────────
     const occurrenceTimeRange = (occ: EventOccurrence) =>
-        occ.end_time ? `${formatClock(occ.start_time)} - ${formatClock(occ.end_time)}` : formatClock(occ.start_time);
+        occ.all_day ? t('calendar:allDay') : occ.end_time ? `${formatClock(occ.start_time)} - ${formatClock(occ.end_time)}` : formatClock(occ.start_time);
+
+    /** Mehrere ganze Tage am Stück: „Vom … bis …“, sonst null. */
+    const allDayRange = (occ: EventOccurrence): string | null => {
+        const rule = parseRRuleToForm(occ.rrule);
+        if (!occ.all_day || rule.freq !== 'DAILY' || !rule.until || !occ.series_start) return null;
+        const label = (day: string) => format(parseISO(day), longDate(false), { locale: dateLocale() });
+        return t('calendar:allDayRange', { from: label(occ.series_start.slice(0, 10)), to: label(rule.until) });
+    };
 
     // Fork: Uhrzeit "HH:mm" eines Tages in der Schreibweise der Sprache.
     const clockAt = (day: string, clock: string) => formatClock(`${day}T${clock}:00`);
@@ -946,7 +1024,7 @@ const Calendar: React.FC = () => {
 
     /** true, wenn jemand mitkommen muss, aber noch niemand eingetragen ist. */
     const companionMissing = (occ: EventOccurrence): boolean =>
-        isCompanionActive(occ) && participantNames(occ).length === 0;
+        occ.category !== 'standby' && isCompanionActive(occ) && participantNames(occ).length === 0;
 
     /** Etwas ist noch offen: Fahrdienst oder Begleitung. */
     const hasOpenIssue = (occ: EventOccurrence): boolean =>
@@ -1010,9 +1088,11 @@ const Calendar: React.FC = () => {
             <span className="min-w-0 flex-1">
                 <span className="block text-body font-semibold tabular-nums text-foreground">{occurrenceTimeRange(occ)}</span>
                 <span className="block text-body font-medium text-foreground">{occ.title}</span>
-                <span className="block text-body text-muted-foreground">
-                    {t(`calendar:categories.${occ.category}`)}
-                </span>
+                {t(`calendar:categories.${occ.category}`) !== occ.title && (
+                    <span className="block text-body text-muted-foreground">
+                        {t(`calendar:categories.${occ.category}`)}
+                    </span>
+                )}
                 {occ.location && (
                     <span className="mt-1 flex items-start gap-2 text-body text-muted-foreground">
                         <MapPin className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1224,6 +1304,9 @@ const Calendar: React.FC = () => {
                                             {occurrenceTimeRange(occ)}
                                         </span>
                                         <span className="block text-body font-medium text-foreground">{occ.title}</span>
+                                        {occ.category === 'standby' && participantNames(occ).map((name) => (
+                                            <span key={name} className="block text-body font-semibold text-foreground">{name}</span>
+                                        ))}
                                         {travelLines(occ).length > 0 ? (
                                             travelWithoutDriver(occ) ? (
                                                 <span className="mt-1 flex items-center gap-1.5 rounded-input border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-caption font-medium text-danger">
@@ -1440,7 +1523,9 @@ const Calendar: React.FC = () => {
                                                         />
                                                     )}
                                                     <span className="truncate">
-                                                        <span className="font-medium tabular-nums">{formatClock(occ.start_time)}</span> {occ.title}
+                                                        {!occ.all_day && <><span className="font-medium tabular-nums">{formatClock(occ.start_time)}</span>{' '}</>}
+                                                        {occ.title}
+                                                        {occ.category === 'standby' && participantNames(occ).length > 0 && `: ${participantNames(occ).join(', ')}`}
                                                     </span>
                                                 </button>
                                             ))}
@@ -1576,7 +1661,7 @@ const Calendar: React.FC = () => {
                                 {t('calendar:consultation.open')}
                             </Button>
                         )}
-                        {consultationsOn && !selected.consultation_id && canWriteContent && !selected.is_recurring
+                        {consultationsOn && !selected.all_day && !selected.consultation_id && canWriteContent && !selected.is_recurring
                             && (selected.category === 'doctor' || selected.category === 'medical') && (
                             <Button variant="secondary" size="lg" className="w-full" disabled={linking} onClick={() => void prepareConsultation(selected)}>
                                 <Stethoscope className="mr-2 h-5 w-5" aria-hidden="true" />
@@ -1589,6 +1674,9 @@ const Calendar: React.FC = () => {
                                 {format(parseISO(selected.start_time), longDate(true), { locale: dateLocale() })}
                             </span>
                         </div>
+                        {allDayRange(selected) && (
+                            <p className="text-body text-foreground">{allDayRange(selected)}</p>
+                        )}
                         <div className="flex items-center gap-2 text-body text-muted-foreground">
                             <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
                             {occurrenceTimeRange(selected)}
@@ -1749,7 +1837,7 @@ const Calendar: React.FC = () => {
                             </div>
                         )}
                         <p className="text-body text-muted-foreground">
-                            {t('calendar:occurrence.moveDescription')}
+                            {t(moveTarget.all_day ? 'calendar:occurrence.moveDescriptionAllDay' : 'calendar:occurrence.moveDescription')}
                         </p>
                         <div className="grid grid-cols-1 gap-3 rounded-input border border-border bg-surface-2/40 p-3 sm:grid-cols-2">
                             <DatePicker
@@ -1761,18 +1849,18 @@ const Calendar: React.FC = () => {
                                 invalid={error === t('calendar:errors.startRequired') && !moveDate}
                                 describedBy={error === t('calendar:errors.startRequired') && !moveDate ? 'move-form-error' : undefined}
                             />
-                            <DatePicker
+                            {!moveTarget.all_day && <DatePicker
                                 label={t('calendar:form.startTime')}
                                 type="time"
                                 value={moveTime}
                                 onChange={setMoveTime}
                                 invalid={error === t('calendar:errors.startRequired') && !moveTime}
                                 describedBy={error === t('calendar:errors.startRequired') && !moveTime ? 'move-form-error' : undefined}
-                            />
+                            />}
                         </div>
                         <p className="text-caption text-muted-foreground">
                             {t('calendar:occurrence.moveLimit', { days: MOVE_MAX_DAYS })}
-                            {moveTarget.end_time ? ` ${t('calendar:occurrence.keepsDuration')}` : ''}
+                            {moveTarget.end_time && !moveTarget.all_day ? ` ${t('calendar:occurrence.keepsDuration')}` : ''}
                         </p>
                         <div className="flex justify-end gap-3 pt-2">
                             <Button type="button" variant="secondary" size="lg" onClick={() => setMoveTarget(null)}>
@@ -1822,32 +1910,58 @@ const Calendar: React.FC = () => {
                             required
                             aria-invalid={error === t('calendar:errors.titleRequired') ? true : undefined}
                             aria-describedby={error === t('calendar:errors.titleRequired') ? 'event-form-error' : undefined}
-                            placeholder={t('calendar:form.titlePlaceholder')}
+                            placeholder={hint('title', 'calendar:form.titlePlaceholder')}
                         />
-                        <Input
+                        {fields.location && <Input
                             id="event-location"
                             label={t('calendar:form.location')}
                             value={formData.location}
                             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                            placeholder={t('calendar:form.locationPlaceholder')}
-                        />
+                            placeholder={hint('location', 'calendar:form.locationPlaceholder')}
+                        />}
+                        {/* Arzttermine brauchen eine Uhrzeit, Bereitschaft ist immer ganztägig. */}
+                        {formData.category !== 'doctor' && !isStandby && (
+                            <Switch
+                                checked={formData.allDay}
+                                onChange={(value) => {
+                                    if (!value && formData.recurrence.freq) setShowMore(true);
+                                    setFormData({ ...formData, allDay: value });
+                                }}
+                                label={t('calendar:allDay')}
+                            />
+                        )}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <DatePicker
                                 label={t('calendar:form.date')}
                                 value={formData.date}
                                 onChange={(value) => setFormData({ ...formData, date: value })}
-                                invalid={error === t('calendar:errors.startRequired') && !formData.date}
-                                describedBy={error === t('calendar:errors.startRequired') && !formData.date ? 'event-form-error' : undefined}
+                                invalid={Boolean(error) && !formData.date}
+                                describedBy={error && !formData.date ? 'event-form-error' : undefined}
                             />
-                            <DatePicker
+                            {allDay && (formData.recurrence.freq === '' || formData.recurrence.freq === 'DAILY') && (
+                                <DatePicker
+                                    label={t('calendar:form.lastDay')}
+                                    value={formData.recurrence.until}
+                                    min={formData.date}
+                                    onChange={setLastDay}
+                                    invalid={error === t('calendar:errors.untilBeforeStart')}
+                                    describedBy={error === t('calendar:errors.untilBeforeStart') ? 'event-form-error' : undefined}
+                                />
+                            )}
+                            {!allDay && <DatePicker
                                 label={t('calendar:form.startTime')}
                                 type="time"
                                 value={formData.startTime}
                                 onChange={(value) => setFormData({ ...formData, startTime: value })}
                                 invalid={error === t('calendar:errors.startRequired') && !formData.startTime}
                                 describedBy={error === t('calendar:errors.startRequired') && !formData.startTime ? 'event-form-error' : undefined}
-                            />
+                            />}
                         </div>
+                        {allDay && (
+                            <p className="text-body text-muted-foreground">
+                                {t(isStandby ? 'calendar:form.standbyHint' : 'calendar:form.allDayHint')}
+                            </p>
+                        )}
                         <div role="status" aria-live="polite">
                             {conflicts.length > 0 && (
                                 <div className="flex items-start gap-3 rounded-input border border-warning/50 bg-warning/10 px-3 py-3 text-body text-foreground">
@@ -1887,7 +2001,7 @@ const Calendar: React.FC = () => {
                                             name="event-category"
                                             value={category}
                                             checked={active}
-                                            onChange={() => setFormData({ ...formData, category })}
+                                            onChange={() => selectCategory(category)}
                                             className="sr-only"
                                         />
                                         <CategoryDot category={category} className="h-3 w-3" />
@@ -1901,7 +2015,7 @@ const Calendar: React.FC = () => {
                     </FormSection>
 
                     {/* Mitnehmen: freier Text, einklappbar */}
-                    <FormSection
+                    {fields.takeAlong && <FormSection
                         id="event-section-take-along"
                         icon={Backpack}
                         title={t('calendar:form.takeAlong')}
@@ -1913,23 +2027,27 @@ const Calendar: React.FC = () => {
                             aria-labelledby="event-section-take-along-title"
                             value={formData.takeAlong}
                             onChange={(e) => setFormData({ ...formData, takeAlong: e.target.value })}
-                            placeholder={t('calendar:form.takeAlongPlaceholder')}
+                            placeholder={hint('takeAlong', 'calendar:form.takeAlongPlaceholder')}
                             rows={3}
                         />
-                    </FormSection>
+                    </FormSection>}
 
                     {/* Teilnehmende: Kästchen „Jemand muss mitkommen“, rot solange niemand eingetragen ist */}
                     <FormSection
                         id="event-section-people"
                         icon={Users}
-                        title={t('calendar:form.participants')}
-                        checkLabel={t('calendar:form.needed')}
-                        open={formData.companionNeeded}
-                        onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, companionNeeded: checked }))}
-                        alert={formData.member_ids.length === 0 && formData.guests.length === 0
-                            ? t('calendar:form.companionMissing')
-                            : undefined}
+                        title={hint('peopleTitle', 'calendar:form.participants')}
+                        // Bereitschaft geht nicht ohne Person, deshalb dort ohne Kästchen und immer offen.
+                        {...(isStandby ? {} : {
+                            checkLabel: t('calendar:form.needed'),
+                            open: formData.companionNeeded,
+                            onCheckedChange: (checked: boolean) => setFormData((prev) => ({ ...prev, companionNeeded: checked })),
+                            alert: formData.member_ids.length === 0 && formData.guests.length === 0
+                                ? hint('peopleMissing', 'calendar:form.companionMissing')
+                                : undefined,
+                        })}
                     >
+                        <p className="text-body text-muted-foreground">{hint('people', 'calendar:form.companionNeeded')}</p>
                         {(formData.member_ids.length > 0 || formData.guests.length > 0) && (
                             <ul className="flex flex-wrap gap-2">
                                 {formData.member_ids.map((id) => {
@@ -1987,7 +2105,7 @@ const Calendar: React.FC = () => {
                     </FormSection>
 
                     {/* Fahrt: Hin- und Rückfahrt, je einzeln entfernbar */}
-                    <FormSection
+                    {fields.travel && <FormSection
                         id="event-section-travel"
                         icon={Car}
                         title={t('calendar:form.travel')}
@@ -2009,7 +2127,7 @@ const Calendar: React.FC = () => {
                     >
                         {renderTravelRow('to')}
                         {renderTravelRow('back')}
-                    </FormSection>
+                    </FormSection>}
 
                     {/* Weitere Angaben: Ende, Wiederholung, Erinnerungen, Notizen */}
                     <FormSection
@@ -2019,14 +2137,14 @@ const Calendar: React.FC = () => {
                         open={showMore}
                         onToggle={() => setShowMore((v) => !v)}
                     >
-                        <DatePicker
+                        {!allDay && <DatePicker
                             label={t('calendar:form.endTime')}
                             type="time"
                             value={formData.endTime}
                             onChange={(value) => setFormData({ ...formData, endTime: value })}
                             invalid={error === t('calendar:errors.endAfterStart')}
                             describedBy={error === t('calendar:errors.endAfterStart') ? 'event-form-error' : undefined}
-                        />
+                        />}
 
                         {/* Simple recurrence */}
                         <div className="rounded-input border border-border bg-surface-2/40 p-3">
@@ -2094,7 +2212,7 @@ const Calendar: React.FC = () => {
                             )}
                         </div>
 
-                        <div>
+                        {!allDay && <div>
                             <p className="mb-1 text-label text-foreground">{t('calendar:form.reminders')}</p>
                             <div className="flex flex-wrap gap-x-6">
                                 <Switch
@@ -2108,13 +2226,13 @@ const Calendar: React.FC = () => {
                                     label={t('calendar:form.reminder1h')}
                                 />
                             </div>
-                        </div>
+                        </div>}
 
                         <Textarea
                             label={t('calendar:form.notes')}
                             value={formData.notes}
                             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                            placeholder={t('calendar:form.notesPlaceholder')}
+                            placeholder={hint('notes', 'calendar:form.notesPlaceholder')}
                             rows={2}
                         />
                     </FormSection>

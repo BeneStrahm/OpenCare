@@ -21,7 +21,7 @@ import AttentionCard, { type AttentionItem } from '../components/app/AttentionCa
 
 // ─── Payload of GET /api/dashboard ────────────────────────────────────────────
 
-type EventCategory = 'visit' | 'medical' | 'doctor' | 'nurse' | 'aide' | 'other';
+type EventCategory = 'visit' | 'medical' | 'doctor' | 'nurse' | 'aide' | 'standby' | 'other';
 
 const CATEGORY_DOT: Record<EventCategory, string> = {
     visit: 'bg-primary',
@@ -29,6 +29,7 @@ const CATEGORY_DOT: Record<EventCategory, string> = {
     doctor: 'bg-info',
     nurse: 'bg-peach',
     aide: 'bg-warning',
+    standby: 'bg-foreground',
     other: 'bg-muted-foreground',
 };
 
@@ -38,6 +39,9 @@ interface TodayEvent {
     category: EventCategory;
     start_time: string;
     end_time: string | null;
+    all_day?: boolean;
+    /** Nur bei Bereitschaft: wer zuständig ist */
+    people?: string[];
     location?: string | null;
 }
 
@@ -349,18 +353,21 @@ const Dashboard: React.FC = () => {
                         <ul className="divide-y divide-border">
                             {(data?.today_events ?? []).map((event) => (
                                 <li key={`${event.id}-${event.start_time}`} className="flex min-h-[48px] items-center gap-3 py-2.5">
-                                    <span className="w-12 shrink-0 text-caption font-medium tabular-nums text-foreground">
-                                        {timeOf(event.start_time)}
+                                    <span className={cn('shrink-0 text-caption font-medium tabular-nums text-foreground', !event.all_day && 'w-12')}>
+                                        {event.all_day ? t('dashboard:today.allDay') : timeOf(event.start_time)}
                                     </span>
                                     <span className={cn('h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[event.category] ?? CATEGORY_DOT.other)} aria-hidden="true" />
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-body text-foreground">{event.title}</span>
+                                        {(event.people ?? []).length > 0 && (
+                                            <span className="block text-caption text-foreground">{event.people!.join(', ')}</span>
+                                        )}
                                         {event.location && (
                                             <span className="block truncate text-micro text-muted-foreground">{event.location}</span>
                                         )}
                                     </span>
                                     <span className="shrink-0 text-micro text-muted-foreground">
-                                        {t(`dashboard:categories.${event.category}`, { defaultValue: '' })}
+                                        {event.category !== 'standby' && t(`dashboard:categories.${event.category}`, { defaultValue: '' })}
                                     </span>
                                 </li>
                             ))}

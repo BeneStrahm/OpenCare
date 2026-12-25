@@ -5,7 +5,10 @@ import {
     circleMiddleware, CircleRequest, CircleRole, RECIPIENT_UNDO_MS, parseRecipientEvent, recipientEventUndoMsLeft,
 } from '../middleware/circle';
 import { toNullIfEmpty } from '../lib/normalize';
-import { cleanFlag, cleanGuests, cleanPersonName, cleanTakeAlong, cleanTravelMinutes, isInvalidTravelMinutes } from '../lib/eventExtras';
+import {
+    STANDBY_CATEGORY, applyAllDay, cleanFlag, cleanGuests, cleanPersonName, cleanTakeAlong, cleanTravelMinutes, isInvalidTravelMinutes,
+} from '../lib/eventExtras';
+import { teamSessionOpen } from '../lib/teamAccess';
 import { broadcastToCircle } from '../lib/broadcaster';
 import { langFromRequest, t } from '../lib/i18n';
 import logger from '../lib/logger';
@@ -13,7 +16,7 @@ import { ensureConsultationForEvent } from '../modules/consultations/eventLink';
 
 const router = Router();
 
-export const EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'other'] as const;
+export const EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'standby', 'other'] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
 /** Categories a professional can manage (their own care visits, never medical/other). */
@@ -329,8 +332,16 @@ const canWriteCategory = (role: CircleRole | undefined, category: EventCategory)
     if (role === 'admin' || role === 'family') return true;
     if (role === 'professional') return PROFESSIONAL_CATEGORIES.includes(category);
     // E60: die betreute Person waehlt jede Terminart (Felder begrenzt durch parseRecipientEvent).
-    if (role === 'recipient') return true;
+    // Bereitschaft tragen nur admin und family ein.
+    if (role === 'recipient') return category !== STANDBY_CATEGORY;
     return false;
+};
+
+/** Bereitschaft sieht die betreute Person nur bei offenem Teambereich, alle anderen immer. */
+const withoutHiddenStandby = async <T extends { category: string }>(req: CircleRequest, events: T[]): Promise<T[]> => {
+    if (req.circleRole !== 'recipient' || !events.some((e) => e.category === STANDBY_CATEGORY)) return events;
+    if (await teamSessionOpen(req.circleId!, req.userId, req.headers['x-team-token'])) return events;
+    return events.filter((e) => e.category !== STANDBY_CATEGORY);
 };
 
 /** Professionals may only touch their own visit/nurse/aide events. */
@@ -382,6 +393,8 @@ const expandAndSerialize = (events: any[], windowStart: Date, windowEnd: Date) =
                 start_time: toLocalISO(occ.start),
                 end_time: occ.end ? toLocalISO(occ.end) : null,
                 occurrence_date: occ.occurrenceDate,
+                // Beginn der Serie: Beim Bearbeiten eines mehrtägigen Eintrags zählt der erste Tag.
+                series_start: event.start_time,
                 is_recurring: occ.isRecurring,
                 // Une exception a deplace cette occurrence hors de son creneau habituel.
                 moved: occ.moved === true,
@@ -453,7 +466,7 @@ router.get('/', async (req: CircleRequest, res: Response) => {
             return res.status(400).json({ success: false, error: `Window too large (max ${MAX_WINDOW_DAYS} days)` });
         }
 
-        const events = await fetchWindowEvents(req.circleId!, from, to);
+        const events = await withoutHiddenStandby(req, await fetchWindowEvents(req.circleId!, from, to));
         const occurrences = await enrichWithMembers(req.circleId!, expandAndSerialize(events, from, to));
         res.json({ success: true, data: occurrences });
     } catch (error) {
@@ -468,7 +481,7 @@ router.get('/upcoming', async (req: CircleRequest, res: Response) => {
         const from = new Date();
         const to = new Date(from.getTime() + 30 * MS_PER_DAY);
 
-        const events = await fetchWindowEvents(req.circleId!, from, to);
+        const events = await withoutHiddenStandby(req, await fetchWindowEvents(req.circleId!, from, to));
         const occurrences = expandAndSerialize(events, from, to).slice(0, 10);
         const enriched = await enrichWithMembers(req.circleId!, occurrences);
         res.json({ success: true, data: enriched });
@@ -595,8 +608,8 @@ router.post('/', async (req: CircleRequest, res: Response) => {
             title, description, category, start_time, end_time,
             location, rrule, member_ids, reminder_30min, reminder_1hour, notes,
             guests, travel_to_minutes, travel_back_minutes, driver_to, driver_back,
-            take_along, companion_needed, travel_needed,
-        } = req.body;
+            take_along, companion_needed, travel_needed, all_day,
+        } = applyAllDay(req.body ?? {});
 
         const cleanedTitle = typeof title === 'string' ? title.trim() : '';
         if (!cleanedTitle) {
@@ -642,9 +655,9 @@ router.post('/', async (req: CircleRequest, res: Response) => {
             `INSERT INTO events (circle_id, title, description, category, start_time, end_time,
                                  location, rrule, member_ids, reminder_30min, reminder_1hour, notes, created_by,
                                  guests, travel_to_minutes, travel_back_minutes, driver_to, driver_back,
-                                 take_along, companion_needed, travel_needed)
+                                 take_along, companion_needed, travel_needed, all_day)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13,
-                     $14::jsonb, $15, $16, $17, $18, $19, $20, $21)
+                     $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
              RETURNING *`,
             [
                 req.circleId,
@@ -670,6 +683,7 @@ router.post('/', async (req: CircleRequest, res: Response) => {
                 cleanTakeAlong(take_along),
                 cleanFlag(companion_needed),
                 cleanFlag(travel_needed),
+                all_day,
             ]
         );
 
@@ -701,8 +715,8 @@ router.put('/:id', async (req: CircleRequest, res: Response) => {
             title, description, category, start_time, end_time,
             location, rrule, member_ids, reminder_30min, reminder_1hour, notes,
             guests, travel_to_minutes, travel_back_minutes, driver_to, driver_back,
-            take_along, companion_needed, travel_needed,
-        } = req.body;
+            take_along, companion_needed, travel_needed, all_day,
+        } = applyAllDay(req.body ?? {}, existing);
 
         if (isInvalidTravelMinutes(travel_to_minutes) || isInvalidTravelMinutes(travel_back_minutes)) {
             return res.status(400).json({ success: false, error: 'Invalid travel time' });
@@ -756,6 +770,7 @@ router.put('/:id', async (req: CircleRequest, res: Response) => {
             return res.status(400).json({ success: false, error: 'end_time must be after start_time' });
         }
 
+        if (all_day !== existing.all_day) pushUpdate('all_day', all_day);
         if (description !== undefined) pushUpdate('description', toNullIfEmpty(description));
         if (location !== undefined) pushUpdate('location', toNullIfEmpty(location));
         if (notes !== undefined) pushUpdate('notes', toNullIfEmpty(notes));

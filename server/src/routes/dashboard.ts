@@ -1,3 +1,4 @@
+import { STANDBY_CATEGORY } from '../lib/eventExtras';
 import { Router, Response } from 'express';
 import { query } from '../db';
 import { authMiddleware } from '../middleware/auth';
@@ -187,7 +188,25 @@ router.get('/', async (req: CircleRequest, res: Response) => {
             .map((event) => projectToToday(event, today));
 
         const todayEvents = [...simpleEventsResult.rows, ...recurringToday]
+            // Bereitschaft sieht die betreute Person nur im Fenster „Termine“ bei offenem Teambereich.
+            .filter((event: any) => !isRecipient || event.category !== STANDBY_CATEGORY)
             .sort((a: any, b: any) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+
+        // Bereitschaft: Namen mitgeben, sonst steht auf der Startseite nicht, wer zuständig ist.
+        const standbyToday = todayEvents.filter((event: any) => event.category === STANDBY_CATEGORY);
+        if (standbyToday.length > 0) {
+            const members = await query(
+                'SELECT m.id, u.name FROM circle_members m JOIN users u ON u.id = m.user_id WHERE m.circle_id = $1',
+                [circleId]
+            );
+            const nameById = new Map<string, string>(members.rows.map((m: any) => [m.id, m.name]));
+            for (const event of standbyToday) {
+                event.people = [
+                    ...(Array.isArray(event.member_ids) ? event.member_ids : []).map((id: string) => nameById.get(id)),
+                    ...(Array.isArray(event.guests) ? event.guests : []),
+                ].filter(Boolean);
+            }
+        }
 
         // Fork: ausgeschaltete Funktionen liefert der Server gar nicht erst aus.
         const settings = await loadCircleSettings(circleId);
@@ -280,6 +299,7 @@ router.get('/household', async (req: CircleRequest, res: Response) => {
                 .map((e) => projectToToday(e, today));
             const todayEvents = calendarOn
                 ? [...simpleEv.rows, ...recurringToday]
+                    .filter((e: any) => circle.role !== 'recipient' || e.category !== STANDBY_CATEGORY)
                     .sort((a: any, b: any) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
                 : [];
             const upcoming = todayEvents.filter((e: any) => new Date(e.start_time).getTime() >= nowMs);

@@ -19,13 +19,15 @@
   "unreadMessages_other": "{{count}} ungelesene Nachrichten",
   "today": {
     "title": "Heute",
-    "empty": "Heute ist nichts geplant. Ein ruhiger Tag."
+    "empty": "Heute ist nichts geplant. Ein ruhiger Tag.",
+    "allDay": "Ganztägig"
   },
   "categories": {
     "visit": "Besuch",
     "medical": "Medizinisch",
     "nurse": "Pflegedienst",
     "aide": "Haushaltshilfe",
+    "standby": "Bereitschaft",
     "other": "Sonstiges"
   },
   "medications": {

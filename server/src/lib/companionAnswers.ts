@@ -34,6 +34,7 @@ export interface FactsEvent {
     category: string;
     location?: string | null;
     start_time: string;
+    all_day?: boolean;
     members?: Array<{ name: string }>;
 }
 export interface FactsVisit {
@@ -146,6 +147,10 @@ const esArticle = (iso: string): string => (new Date(iso).getHours() === 1 ? 'la
 const atTime = (iso: string, lang: CompanionLang): string =>
     pick(lang, { fr: `à ${fmtTime(iso, lang)}`, en: `at ${fmtTime(iso, lang)}`, es: `a ${esArticle(iso)} ${fmtTime(iso, lang)}`, de: `um ${fmtTime(iso, lang)}` });
 
+/** Zeit eines Termins: „um 10:00 Uhr“ oder „ganztägig“. */
+const eventTime = (ev: FactsEvent, lang: CompanionLang): string =>
+    ev.all_day ? pick(lang, { fr: 'toute la journée', en: 'all day', es: 'todo el día', de: 'ganztägig' }) : atTime(ev.start_time, lang);
+
 const fmtDate = (now: Date, lang: CompanionLang): string =>
     new Intl.DateTimeFormat(pick(lang, { fr: 'fr-FR', en: 'en-US', es: 'es-ES', de: 'de-DE' }), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
 
@@ -246,7 +251,7 @@ function answerMedications(f: CompanionFactsInput, lang: CompanionLang): string 
 function answerVisitors(f: CompanionFactsInput, lang: CompanionLang): string {
     const planned = f.events_today
         .filter((ev) => !MEDICAL_EVENT_CATEGORIES.includes(ev.category))
-        .map((ev) => `${eventWho(ev, lang)} ${atTime(ev.start_time, lang)}`);
+        .map((ev) => `${eventWho(ev, lang)} ${eventTime(ev, lang)}`);
     const present = f.visits_today.filter((v) => !v.checked_out_at);
     const gone = f.visits_today.filter((v) => v.checked_out_at);
     const parts: string[] = [];
@@ -273,7 +278,7 @@ function answerVisitors(f: CompanionFactsInput, lang: CompanionLang): string {
 function answerAppointments(f: CompanionFactsInput, lang: CompanionLang): string {
     const items = f.events_today
         .filter((ev) => MEDICAL_EVENT_CATEGORIES.includes(ev.category))
-        .map((ev) => `${ev.title} ${atTime(ev.start_time, lang)}${ev.location ? `, ${ev.location}` : ''}`);
+        .map((ev) => `${ev.title} ${eventTime(ev, lang)}${ev.location ? `, ${ev.location}` : ''}`);
     if (items.length === 0) {
         return pick(lang, { fr: "Pas de rendez-vous médical aujourd'hui.", en: 'No medical appointment today.', es: 'Hoy no tienes ninguna cita médica.', de: 'Heute haben Sie keinen Arzttermin.' });
     }
@@ -489,7 +494,7 @@ function answerAppointmentsWeek(f: CompanionFactsInput, lang: CompanionLang, now
         });
     }
     const items = f.events_week.slice(0, 8).map((ev) =>
-        `${fmtDay(ev.start_time, lang, now)} ${atTime(ev.start_time, lang)}: ${ev.title}${ev.location ? `, ${ev.location}` : ''}`);
+        `${fmtDay(ev.start_time, lang, now)} ${eventTime(ev, lang)}: ${ev.title}${ev.location ? `, ${ev.location}` : ''}`);
     const more = f.events_week.length - items.length;
     const tail = more > 0 ? pick(lang, { fr: ` Et ${more} de plus.`, en: ` And ${more} more.`, es: ` Y ${more} más.`, de: ` Und ${more} weitere.` }) : '';
     return pick(lang, {
@@ -550,8 +555,8 @@ export function buildTodayFacts(facts: CompanionFactsInput, lang: CompanionLang,
     const none = L('aucun', 'none', 'ninguno', 'keine');
     const due = facts.medications.due_now.map((i) => describeIntake(i, lang));
     const done = facts.medications.done.map((i) => i.medication_name);
-    const planned = facts.events_today.filter((ev) => !MEDICAL_EVENT_CATEGORIES.includes(ev.category)).map((ev) => `${eventWho(ev, lang)} ${atTime(ev.start_time, lang)}`);
-    const medical = facts.events_today.filter((ev) => MEDICAL_EVENT_CATEGORIES.includes(ev.category)).map((ev) => `${ev.title} ${atTime(ev.start_time, lang)}${ev.location ? `, ${ev.location}` : ''}`);
+    const planned = facts.events_today.filter((ev) => !MEDICAL_EVENT_CATEGORIES.includes(ev.category)).map((ev) => `${eventWho(ev, lang)} ${eventTime(ev, lang)}`);
+    const medical = facts.events_today.filter((ev) => MEDICAL_EVENT_CATEGORIES.includes(ev.category)).map((ev) => `${ev.title} ${eventTime(ev, lang)}${ev.location ? `, ${ev.location}` : ''}`);
     const visits = facts.visits_today.map((v) => v.checked_out_at
         ? `${visitLabel(v, lang)} ${atTime(v.checked_in_at, lang)}`
         : `${visitLabel(v, lang)} ${L('là depuis', 'here since', 'aquí desde', 'da seit')} ${fmtTime(v.checked_in_at, lang)}`);

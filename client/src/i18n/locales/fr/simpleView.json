@@ -238,6 +238,8 @@
     },
     "time": "Date et heure",
     "dateTimeValue": "{{date}}, {{time}}",
+    "allDay": "Toute la journée",
+    "standby": "D'astreinte",
     "place": "Lieu",
     "travelTo": "Aller",
     "travelBack": "Retour",

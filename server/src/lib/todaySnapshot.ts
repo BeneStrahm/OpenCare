@@ -19,6 +19,7 @@ export interface TodayEvent {
     description: string | null;
     start_time: string;
     end_time: string | null;
+    all_day?: boolean;
     members: TodayMember[];
 }
 
@@ -65,6 +66,8 @@ export async function loadTodaySnapshot(circleId: string, now: Date = new Date()
         query(
             `SELECT * FROM events
              WHERE circle_id = $1
+               -- Bereitschaft ist kein Besuch und für die betreute Person nicht sichtbar
+               AND category <> 'standby'
                AND start_time <= $3
                AND (rrule IS NOT NULL OR COALESCE(end_time, start_time) >= $2)
              ORDER BY start_time`,
@@ -121,6 +124,7 @@ export async function loadTodaySnapshot(circleId: string, now: Date = new Date()
                 description: event.description ?? null,
                 start_time: toLocalISO(occ.start),
                 end_time: occ.end ? toLocalISO(occ.end) : null,
+                all_day: event.all_day === true,
                 members: memberIds.map((id) => membersById.get(id)).filter((m): m is TodayMember => Boolean(m)),
             });
         }

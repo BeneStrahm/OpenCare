@@ -60,7 +60,7 @@ const tsOrNow = (value: unknown): unknown => value ?? new Date();
 const JOURNAL_TYPES = ['visit', 'note', 'vital', 'medication', 'incident', 'mood'] as const;
 const VITAL_TYPES = ['weight', 'bp', 'pain', 'mood', 'temperature', 'glucose'] as const;
 const INTAKE_STATUSES = ['pending', 'taken', 'skipped', 'missed'] as const;
-const EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'other'] as const;
+const EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'standby', 'other'] as const;
 const DOCUMENT_CATEGORIES = ['prescription', 'report', 'insurance', 'legal', 'other'] as const;
 const MESSAGE_CHANNELS = ['circle', 'dm'] as const;
 const SPLIT_MODES = ['equal', 'custom'] as const;
@@ -427,7 +427,7 @@ router.post('/import', async (req: CircleRequest, res: Response) => {
             await insert('events',
                 ['circle_id', 'title', 'description', 'category', 'start_time', 'end_time', 'location', 'rrule',
                     'member_ids', 'guests', 'travel_to_minutes', 'travel_back_minutes', 'driver_to', 'driver_back',
-                    'take_along', 'companion_needed', 'travel_needed',
+                    'take_along', 'companion_needed', 'travel_needed', 'all_day',
                     'reminder_30min', 'reminder_1hour', 'notes', 'created_by', 'created_at', 'updated_at'],
                 [circleId, row.title, textOrNull(row.description), oneOf(row.category, EVENT_CATEGORIES, 'other'),
                     row.start_time, row.end_time ?? null, textOrNull(row.location), textOrNull(row.rrule),
@@ -436,6 +436,7 @@ router.post('/import', async (req: CircleRequest, res: Response) => {
                     cleanTravelMinutes(row.travel_to_minutes), cleanTravelMinutes(row.travel_back_minutes),
                     cleanPersonName(row.driver_to), cleanPersonName(row.driver_back),
                     cleanTakeAlong(row.take_along), cleanFlag(row.companion_needed), cleanFlag(row.travel_needed),
+                    boolOr(row.all_day, false),
                     boolOr(row.reminder_30min, false), boolOr(row.reminder_1hour, false),
                     textOrNull(row.notes), await userOrNull(row.created_by),
                     tsOrNow(row.created_at), tsOrNow(row.updated_at)]

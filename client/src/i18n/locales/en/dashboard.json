@@ -19,13 +19,15 @@
   "unreadMessages_other": "{{count}} unread messages",
   "today": {
     "title": "Today",
-    "empty": "Nothing planned today. A quiet day."
+    "empty": "Nothing planned today. A quiet day.",
+    "allDay": "All day"
   },
   "categories": {
     "visit": "Visit",
     "medical": "Medical",
     "nurse": "Nurse",
     "aide": "Care aide",
+    "standby": "On call",
     "other": "Other"
   },
   "medications": {

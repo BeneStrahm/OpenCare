@@ -103,7 +103,7 @@ export function doneText(intent: VoiceIntent, lang: VoiceLang): string {
 }
 
 /** Gesprochene Liste der Termine eines Tages. */
-export function eventsSpoken(date: string, events: Array<{ title: string; time: string }>, isToday: boolean, isTomorrow: boolean, lang: VoiceLang): string {
+export function eventsSpoken(date: string, events: Array<{ title: string; time: string; all_day?: boolean }>, isToday: boolean, isTomorrow: boolean, lang: VoiceLang): string {
     const day = isToday
         ? { de: 'Heute', en: 'Today', fr: "Aujourd'hui", es: 'Hoy' }[lang]
         : isTomorrow
@@ -117,7 +117,7 @@ export function eventsSpoken(date: string, events: Array<{ title: string; time: 
             es: `${day} no hay citas.`,
         }[lang];
     }
-    const list = events.map((e) => `${spokenTime(e.time, lang)} ${e.title}`).join('. ');
+    const list = events.map((e) => `${e.all_day ? { de: 'Ganztägig', en: 'All day', fr: 'Toute la journée', es: 'Todo el día' }[lang] : spokenTime(e.time, lang)} ${e.title}`).join('. ');
     const count = events.length;
     return {
         de: `${day} ${count === 1 ? 'ist ein Termin' : `sind ${count} Termine`} eingetragen. ${list}.`,

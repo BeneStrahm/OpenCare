@@ -17,12 +17,15 @@
   "moreCount_other": "+{{count}} weitere",
   "emptyMonth": "Keine Termine in diesem Monat. Alles ruhig.",
   "recurring": "Wiederholt sich",
+  "allDay": "Ganztägig",
+  "allDayRange": "Vom {{from}} bis {{to}}",
   "categories": {
     "visit": "Besuch",
     "doctor": "Arzt",
     "medical": "Medizinisch",
     "nurse": "Pflegedienst",
     "aide": "Haushaltshilfe",
+    "standby": "Bereitschaft",
     "other": "Sonstiges"
   },
   "dialog": {
@@ -39,6 +42,9 @@
     "date": "Datum",
     "startTime": "Beginn",
     "endTime": "Ende (optional)",
+    "lastDay": "Bis (optional)",
+    "allDayHint": "Gilt für den ganzen Tag, ohne Uhrzeit und ohne Erinnerung. Für mehrere Tage „Bis“ ausfüllen.",
+    "standbyHint": "Bereitschaft gilt immer für den ganzen Tag, ohne Erinnerung. Für mehrere Tage „Bis“ ausfüllen.",
     "location": "Ort (optional)",
     "locationPlaceholder": "z. B. Praxis Dr. Müller, zu Hause…",
     "participants": "Teilnehmende",
@@ -94,7 +100,57 @@
     "companionNeeded": "Jemand muss mitkommen",
     "companionMissing": "Noch offen: Wer kommt mit?",
     "travelNeeded": "Jemand muss fahren",
-    "driverMissing": "Noch offen: Wer fährt?"
+    "driverMissing": "Noch offen: Wer fährt?",
+    "hints": {
+      "visit": {
+        "title": "z. B. Kaffee am Nachmittag",
+        "people": "Wer kommt zu Besuch?",
+        "peopleMissing": "Noch offen: Wer kommt zu Besuch?",
+        "notes": "z. B. bringt Kuchen mit"
+      },
+      "doctor": {
+        "title": "z. B. Kardiologe, Kontrolltermin",
+        "location": "z. B. Praxis am Park, 2. Stock",
+        "people": "Wer begleitet zum Arzt?",
+        "peopleMissing": "Noch offen: Wer begleitet zum Arzt?",
+        "takeAlong": "z. B. Versichertenkarte, Überweisung, Medikamentenplan",
+        "notes": "z. B. bitte nüchtern kommen"
+      },
+      "medical": {
+        "title": "z. B. Physiotherapie, Blutabnahme",
+        "location": "z. B. Krankenhaus, Station 3",
+        "people": "Wer kommt mit?",
+        "peopleMissing": "Noch offen: Wer kommt mit?",
+        "takeAlong": "z. B. Versichertenkarte, Rezept, Handtuch",
+        "notes": "z. B. bequeme Kleidung anziehen"
+      },
+      "nurse": {
+        "title": "z. B. Morgenpflege, Verbandswechsel",
+        "people": "Wer soll dabei sein?",
+        "peopleMissing": "Noch offen: Wer ist dabei?",
+        "notes": "z. B. neue Salbe besprechen"
+      },
+      "aide": {
+        "title": "z. B. Putzen, Einkaufen, Wäsche",
+        "people": "Wer soll dabei sein?",
+        "peopleMissing": "Noch offen: Wer ist dabei?",
+        "notes": "z. B. bitte auch die Fenster putzen"
+      },
+      "standby": {
+        "title": "z. B. Bereitschaft am Wochenende",
+        "peopleTitle": "Wer hat Bereitschaft?",
+        "people": "Diese Person ist an den gewählten Tagen zuständig. Mehrere Personen sind möglich.",
+        "notes": "z. B. nur telefonisch erreichbar"
+      },
+      "other": {
+        "title": "z. B. Friseur, Geburtstag, Ausflug",
+        "location": "z. B. Restaurant, zu Hause",
+        "people": "Wer kommt mit?",
+        "peopleMissing": "Noch offen: Wer kommt mit?",
+        "takeAlong": "z. B. Geschenk, Jacke, Brille",
+        "notes": "z. B. Tisch ist reserviert"
+      }
+    }
   },
   "duplicate": "Duplizieren",
   "confirmDelete": "Diesen Termin löschen?",
@@ -111,6 +167,7 @@
     "movedFrom": "Termin verschoben, ursprünglich geplant am {{date}}.",
     "moveTitle": "Diesen Termin verschieben",
     "moveDescription": "Wählen Sie das neue Datum und die neue Uhrzeit, nur für dieses Datum.",
+    "moveDescriptionAllDay": "Wählen Sie das neue Datum, nur für diesen einen Tag.",
     "moveLimit": "Er kann bis zu {{days}} Tage vor oder nach dem geplanten Datum verschoben werden.",
     "keepsDuration": "Die Dauer bleibt gleich.",
     "moveConfirm": "Verschieben"
@@ -130,6 +187,9 @@
     "load": "Die Termine konnten nicht geladen werden.",
     "titleRequired": "Ein Titel ist erforderlich.",
     "startRequired": "Datum und Uhrzeit des Beginns sind erforderlich.",
+    "dateRequired": "Bitte wählen Sie ein Datum.",
+    "untilBeforeStart": "„Bis“ darf nicht vor dem ersten Tag liegen.",
+    "standbyPerson": "Bitte tragen Sie unten ein, wer Bereitschaft hat.",
     "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
     "save": "Dieser Termin konnte nicht gespeichert werden.",
     "delete": "Dieser Termin konnte nicht gelöscht werden.",

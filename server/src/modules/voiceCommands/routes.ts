@@ -232,11 +232,11 @@ router.post('/execute', async (req: CircleRequest, res: Response) => {
                      ORDER BY start_time`,
                     [circleId, toLocalISO(from), toLocalISO(to)]
                 );
-                const items: Array<{ title: string; time: string; start_time: string }> = [];
+                const items: Array<{ title: string; time: string; start_time: string; all_day: boolean }> = [];
                 for (const ev of rows.rows) {
                     for (const occ of expandEventOccurrences(ev, from, to)) {
                         const start = toLocalISO(occ.start);
-                        items.push({ title: ev.title, time: start.slice(11, 16), start_time: start });
+                        items.push({ title: ev.title, time: start.slice(11, 16), start_time: start, all_day: ev.all_day === true });
                     }
                 }
                 items.sort((a, b) => a.start_time.localeCompare(b.start_time));

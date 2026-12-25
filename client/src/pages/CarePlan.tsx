@@ -40,7 +40,7 @@ interface Medication {
     prn: boolean; with_food: 'with' | 'without' | 'any' | null; reason: string | null; appearance: string | null; schedules: Schedule[];
 }
 interface Professional { id: string; name: string; category: string; organization: string | null; phone: string | null; phone2: string | null; email: string | null }
-interface WeekItem { id: string; title: string; category: string; location: string | null; start_time: string; end_time: string | null; members: string[]; recurring: boolean }
+interface WeekItem { id: string; title: string; category: string; location: string | null; start_time: string; end_time: string | null; all_day?: boolean; members: string[]; recurring: boolean }
 interface CarePlanData {
     sections: Partial<Record<SectionKey, string>>;
     updated_at: string | null;
@@ -290,7 +290,7 @@ const CarePlan: React.FC = () => {
                                         <ul className="space-y-1.5">
                                             {day.items.map((item, i) => (
                                                 <li key={`${item.id}-${i}`} className="text-caption text-foreground">
-                                                    <span className="font-medium tabular-nums">{formatClock(item.start_time)}</span> {item.title}
+                                                    <span className="font-medium tabular-nums">{item.all_day ? t('dashboard:today.allDay') : formatClock(item.start_time)}</span> {item.title}
                                                     {item.recurring && <Repeat className="ml-1 inline h-3 w-3 text-muted-foreground" aria-label={t('careplan:week.recurring')} />}
                                                     <span className="block text-micro text-muted-foreground">
                                                         {[item.members.join(', '), item.location, t(`dashboard:categories.${item.category}`, { defaultValue: '' })].filter(Boolean).join(' · ')}

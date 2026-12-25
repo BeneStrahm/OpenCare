@@ -4,6 +4,7 @@ import { query } from '../db';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
 import { expandEventOccurrences, toLocalISO } from './events';
 import { nodeTimeZone } from '../lib/dbTimeZone';
+import { STANDBY_CATEGORY } from '../lib/eventExtras';
 
 const router = Router();
 
@@ -47,6 +48,9 @@ export interface FeedEvent {
     start_time: string;
     end_time: string | null;
     rrule: string | null;
+    exceptions?: unknown;
+    /** Ganztägig: Datum ohne Uhrzeit im Abo */
+    all_day?: boolean;
 }
 
 // Floating times are the server's wall-clock times, so the calendar declares the
@@ -83,8 +87,16 @@ export const buildICS = (
             lines.push('BEGIN:VEVENT');
             lines.push(`UID:${event.id}-${occ.occurrenceDate.replace(/-/g, '')}@opencare`);
             lines.push(`DTSTAMP:${stamp}`);
-            lines.push(`DTSTART:${formatICSDate(occ.start)}`);
-            lines.push(`DTEND:${formatICSDate(end)}`);
+            if (event.all_day) {
+                // RFC 5545: Das Ende eines ganztägigen Termins ist der Folgetag.
+                const nextDay = new Date(occ.start.getFullYear(), occ.start.getMonth(), occ.start.getDate() + 1);
+                lines.push(`DTSTART;VALUE=DATE:${formatICSDate(occ.start).slice(0, 8)}`);
+                lines.push(`DTEND;VALUE=DATE:${formatICSDate(nextDay).slice(0, 8)}`);
+                lines.push('TRANSP:TRANSPARENT');
+            } else {
+                lines.push(`DTSTART:${formatICSDate(occ.start)}`);
+                lines.push(`DTEND:${formatICSDate(end)}`);
+            }
             lines.push(foldLine(`SUMMARY:${escapeICS(summary)}`));
             if (event.description) lines.push(foldLine(`DESCRIPTION:${escapeICS(event.description)}`));
             if (event.location) lines.push(foldLine(`LOCATION:${escapeICS(event.location)}`));
@@ -166,7 +178,8 @@ router.get('/feed/:token.ics', async (req, res) => {
         let events: FeedEvent[] = [];
         if (circleIds.length > 0) {
             const eventsResult = await query(
-                `SELECT id, circle_id, title, description, location, start_time, end_time, rrule
+                `SELECT id, circle_id, title, description, location, start_time, end_time, rrule, exceptions,
+                        all_day, category, member_ids, guests
                  FROM events
                  WHERE circle_id = ANY($1::uuid[])
                    AND start_time <= $3
@@ -175,6 +188,22 @@ router.get('/feed/:token.ics', async (req, res) => {
                 [circleIds, toLocalISO(windowStart), toLocalISO(windowEnd)]
             );
             events = eventsResult.rows;
+            // Bereitschaft: Im Titel steht, wer zuständig ist („Bereitschaft: Sabine Muster“).
+            const standby = eventsResult.rows.filter((e: any) => e.category === STANDBY_CATEGORY);
+            if (standby.length > 0) {
+                const members = await query(
+                    `SELECT m.id, u.name FROM circle_members m JOIN users u ON u.id = m.user_id WHERE m.circle_id = ANY($1::uuid[])`,
+                    [circleIds]
+                );
+                const nameById = new Map<string, string>(members.rows.map((m: any) => [m.id, m.name]));
+                for (const event of standby) {
+                    const names = [
+                        ...(Array.isArray(event.member_ids) ? event.member_ids : []).map((id: string) => nameById.get(id)),
+                        ...(Array.isArray(event.guests) ? event.guests : []),
+                    ].filter(Boolean);
+                    if (names.length > 0) event.title = `${event.title}: ${names.join(', ')}`;
+                }
+            }
         }
 
         const ics = buildICS(events, recipientNames, windowStart, windowEnd);

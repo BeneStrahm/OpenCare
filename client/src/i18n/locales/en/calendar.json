@@ -17,12 +17,15 @@
   "moreCount_other": "+{{count}} more",
   "emptyMonth": "No events this month. All is calm.",
   "recurring": "Repeats",
+  "allDay": "All day",
+  "allDayRange": "From {{from}} to {{to}}",
   "categories": {
     "visit": "Visit",
     "doctor": "Doctor",
     "medical": "Medical",
     "nurse": "Nurse",
     "aide": "Care aide",
+    "standby": "On call",
     "other": "Other"
   },
   "dialog": {
@@ -39,6 +42,9 @@
     "date": "Date",
     "startTime": "Start time",
     "endTime": "End time (optional)",
+    "lastDay": "Until (optional)",
+    "allDayHint": "Applies to the whole day, without a time or reminder. For several days, fill in “Until”.",
+    "standbyHint": "On call always applies to the whole day, without a reminder. For several days, fill in “Until”.",
     "location": "Location (optional)",
     "locationPlaceholder": "e.g. Dr Martin's office, home…",
     "participants": "Participants",
@@ -94,7 +100,57 @@
     "companionNeeded": "Someone needs to come along",
     "companionMissing": "Still open: who is coming along?",
     "travelNeeded": "Someone needs to drive",
-    "driverMissing": "Still open: who is driving?"
+    "driverMissing": "Still open: who is driving?",
+    "hints": {
+      "visit": {
+        "title": "e.g. afternoon coffee",
+        "people": "Who is coming to visit?",
+        "peopleMissing": "Still open: who is coming to visit?",
+        "notes": "e.g. is bringing cake"
+      },
+      "doctor": {
+        "title": "e.g. cardiologist, check-up",
+        "location": "e.g. Park Practice, 2nd floor",
+        "people": "Who is coming along to the doctor?",
+        "peopleMissing": "Still open: who is coming along to the doctor?",
+        "takeAlong": "e.g. insurance card, referral, medication plan",
+        "notes": "e.g. please come fasting"
+      },
+      "medical": {
+        "title": "e.g. physiotherapy, blood test",
+        "location": "e.g. hospital, ward 3",
+        "people": "Who is coming along?",
+        "peopleMissing": "Still open: who is coming along?",
+        "takeAlong": "e.g. insurance card, prescription, towel",
+        "notes": "e.g. wear comfortable clothes"
+      },
+      "nurse": {
+        "title": "e.g. morning care, dressing change",
+        "people": "Who should be there?",
+        "peopleMissing": "Still open: who will be there?",
+        "notes": "e.g. discuss the new ointment"
+      },
+      "aide": {
+        "title": "e.g. cleaning, shopping, laundry",
+        "people": "Who should be there?",
+        "peopleMissing": "Still open: who will be there?",
+        "notes": "e.g. please clean the windows too"
+      },
+      "standby": {
+        "title": "e.g. on call at the weekend",
+        "peopleTitle": "Who is on call?",
+        "people": "This person is responsible on the chosen days. Several people are possible.",
+        "notes": "e.g. reachable by phone only"
+      },
+      "other": {
+        "title": "e.g. hairdresser, birthday, outing",
+        "location": "e.g. restaurant, home",
+        "people": "Who is coming along?",
+        "peopleMissing": "Still open: who is coming along?",
+        "takeAlong": "e.g. present, jacket, glasses",
+        "notes": "e.g. table is booked"
+      }
+    }
   },
   "duplicate": "Duplicate",
   "confirmDelete": "Delete this event?",
@@ -111,6 +167,7 @@
     "movedFrom": "Occurrence moved, originally planned on {{date}}.",
     "moveTitle": "Move this occurrence",
     "moveDescription": "Pick the new date and time for this date only.",
+    "moveDescriptionAllDay": "Pick the new date, for this one day only.",
     "moveLimit": "It can be moved up to {{days}} days before or after the planned date.",
     "keepsDuration": "The duration is kept.",
     "moveConfirm": "Move"
@@ -130,6 +187,9 @@
     "load": "Unable to load events.",
     "titleRequired": "A title is required.",
     "startRequired": "A start date and time are required.",
+    "dateRequired": "Please choose a date.",
+    "untilBeforeStart": "“Until” cannot be before the first day.",
+    "standbyPerson": "Please enter below who is on call.",
     "endAfterStart": "The end time must be after the start time.",
     "save": "Unable to save this event.",
     "delete": "Unable to delete this event.",

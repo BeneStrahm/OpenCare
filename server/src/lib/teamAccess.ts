@@ -28,6 +28,22 @@ export const hashTeamToken = (token: string): string => createHash('sha256').upd
 export const newTeamToken = (): string => randomBytes(32).toString('hex');
 
 /**
+ * Ist der Teambereich mit diesem Token gerade offen? Nur nachsehen, die Zeit bis zum Schliessen
+ * verlaengert sich nicht (das Tablet laedt Termine auch von selbst, ohne Bedienung).
+ */
+export async function teamSessionOpen(circleId: string, userId: string | undefined, token: unknown): Promise<boolean> {
+    if (!userId || typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return false;
+    const result = await query(
+        `SELECT 1 FROM team_access_sessions s
+         JOIN team_access a ON a.circle_id = s.circle_id
+         WHERE s.token_hash = $1 AND s.circle_id = $2 AND s.user_id = $3
+           AND s.expires_at > CURRENT_TIMESTAMP AND a.password_hash IS NOT NULL`,
+        [hashTeamToken(token), circleId, userId]
+    );
+    return result.rows.length > 0;
+}
+
+/**
  * Ist der Teambereich mit diesem Token offen und die Funktion freigegeben?
  * Wenn ja, verlaengert sich die Zeit bis zum Schliessen.
  */

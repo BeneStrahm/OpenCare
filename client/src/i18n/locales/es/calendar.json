@@ -17,12 +17,15 @@
   "moreCount_other": "+{{count}} más",
   "emptyMonth": "Ningún evento este mes. Todo está tranquilo.",
   "recurring": "Se repite",
+  "allDay": "Todo el día",
+  "allDayRange": "Del {{from}} al {{to}}",
   "categories": {
     "visit": "Visita",
     "doctor": "Médico",
     "medical": "Sanitaria",
     "nurse": "Enfermera",
     "aide": "Auxiliar",
+    "standby": "Guardia",
     "other": "Otro"
   },
   "dialog": {
@@ -39,6 +42,9 @@
     "date": "Fecha",
     "startTime": "Hora de inicio",
     "endTime": "Hora de fin (opcional)",
+    "lastDay": "Hasta el (opcional)",
+    "allDayHint": "Vale para todo el día, sin hora ni recordatorio. Para varios días, rellene «Hasta el».",
+    "standbyHint": "La guardia vale siempre para todo el día, sin recordatorio. Para varios días, rellene «Hasta el».",
     "location": "Lugar (opcional)",
     "locationPlaceholder": "Ej.: consulta del Dr. Martín, domicilio…",
     "participants": "Participantes",
@@ -94,7 +100,57 @@
     "companionNeeded": "Alguien tiene que acompañar",
     "companionMissing": "Pendiente: ¿quién acompaña?",
     "travelNeeded": "Alguien tiene que conducir",
-    "driverMissing": "Pendiente: ¿quién conduce?"
+    "driverMissing": "Pendiente: ¿quién conduce?",
+    "hints": {
+      "visit": {
+        "title": "Ej.: café por la tarde",
+        "people": "¿Quién viene de visita?",
+        "peopleMissing": "Pendiente: ¿quién viene de visita?",
+        "notes": "Ej.: trae un pastel"
+      },
+      "doctor": {
+        "title": "Ej.: cardiólogo, revisión",
+        "location": "Ej.: consulta del Parque, 2.º piso",
+        "people": "¿Quién acompaña al médico?",
+        "peopleMissing": "Pendiente: ¿quién acompaña al médico?",
+        "takeAlong": "Ej.: tarjeta sanitaria, volante, plan de medicación",
+        "notes": "Ej.: acudir en ayunas"
+      },
+      "medical": {
+        "title": "Ej.: fisioterapia, análisis de sangre",
+        "location": "Ej.: hospital, planta 3",
+        "people": "¿Quién acompaña?",
+        "peopleMissing": "Pendiente: ¿quién acompaña?",
+        "takeAlong": "Ej.: tarjeta sanitaria, receta, toalla",
+        "notes": "Ej.: llevar ropa cómoda"
+      },
+      "nurse": {
+        "title": "Ej.: cuidados de la mañana, cura",
+        "people": "¿Quién debe estar presente?",
+        "peopleMissing": "Pendiente: ¿quién estará presente?",
+        "notes": "Ej.: hablar de la pomada nueva"
+      },
+      "aide": {
+        "title": "Ej.: limpieza, compras, ropa",
+        "people": "¿Quién debe estar presente?",
+        "peopleMissing": "Pendiente: ¿quién estará presente?",
+        "notes": "Ej.: limpiar también las ventanas"
+      },
+      "standby": {
+        "title": "Ej.: guardia del fin de semana",
+        "peopleTitle": "¿Quién está de guardia?",
+        "people": "Esta persona es responsable los días elegidos. Puede haber varias personas.",
+        "notes": "Ej.: solo localizable por teléfono"
+      },
+      "other": {
+        "title": "Ej.: peluquería, cumpleaños, excursión",
+        "location": "Ej.: restaurante, domicilio",
+        "people": "¿Quién acompaña?",
+        "peopleMissing": "Pendiente: ¿quién acompaña?",
+        "takeAlong": "Ej.: regalo, chaqueta, gafas",
+        "notes": "Ej.: la mesa está reservada"
+      }
+    }
   },
   "duplicate": "Duplicar",
   "confirmDelete": "¿Eliminar este evento?",
@@ -111,6 +167,7 @@
     "movedFrom": "Cita movida, al principio estaba prevista el {{date}}.",
     "moveTitle": "Mover esta cita",
     "moveDescription": "Elija la nueva fecha y la nueva hora solo para esta cita.",
+    "moveDescriptionAllDay": "Elija la nueva fecha, solo para este día.",
     "moveLimit": "Se puede mover hasta {{days}} días antes o después de la fecha prevista.",
     "keepsDuration": "La duración se mantiene.",
     "moveConfirm": "Mover"
@@ -130,6 +187,9 @@
     "load": "No se pueden cargar los eventos.",
     "titleRequired": "El título es obligatorio.",
     "startRequired": "La fecha y la hora de inicio son obligatorias.",
+    "dateRequired": "Elija una fecha.",
+    "untilBeforeStart": "«Hasta el» no puede ser anterior al primer día.",
+    "standbyPerson": "Indique abajo quién está de guardia.",
     "endAfterStart": "La hora de fin debe ser posterior a la hora de inicio.",
     "save": "No se puede guardar este evento.",
     "delete": "No se puede eliminar este evento.",

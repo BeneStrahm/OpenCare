@@ -19,13 +19,15 @@
   "unreadMessages_other": "{{count}} messages non lus",
   "today": {
     "title": "Aujourd'hui",
-    "empty": "Rien de prévu aujourd'hui. Une journée tranquille."
+    "empty": "Rien de prévu aujourd'hui. Une journée tranquille.",
+    "allDay": "Toute la journée"
   },
   "categories": {
     "visit": "Visite",
     "medical": "Médical",
     "nurse": "Infirmière",
     "aide": "Auxiliaire",
+    "standby": "Astreinte",
     "other": "Autre"
   },
   "medications": {

@@ -163,9 +163,11 @@ router.post('/', async (req: CircleRequest, res: Response) => {
                 [req.circleId]
             ),
             query(
-                `SELECT title, description, category, start_time, end_time, location, rrule
+                `SELECT title, description, category, start_time, end_time, all_day, location, rrule
                  FROM events
                  WHERE circle_id = $1
+                   -- Bereitschaft gehört zum Team, nicht in den Übergabe-Link
+                   AND category <> 'standby'
                    AND start_time <= $3
                    AND (rrule IS NOT NULL OR COALESCE(end_time, start_time) >= $2)
                  ORDER BY start_time`,
@@ -190,6 +192,7 @@ router.post('/', async (req: CircleRequest, res: Response) => {
                     location: event.location,
                     start_time: toLocalISO(occ.start),
                     end_time: occ.end ? toLocalISO(occ.end) : null,
+                    all_day: event.all_day === true,
                     occurrence_date: occ.occurrenceDate,
                 });
             }

@@ -38,6 +38,7 @@ interface PackContent {
         location?: string | null;
         start_time: string;
         end_time?: string | null;
+        all_day?: boolean;
         occurrence_date: string;
     }>;
     contacts: Array<{
@@ -276,8 +277,8 @@ const Handover: React.FC = () => {
                                     <ul className="mt-1 space-y-1">
                                         {(eventsByDay.get(day) ?? []).map((event, index) => (
                                             <li key={index} className="rounded-input bg-surface-2/60 px-3 py-2 text-body text-foreground">
-                                                <span className="font-medium">{formatTime(event.start_time)}</span>
-                                                {event.end_time ? ` - ${formatTime(event.end_time)}` : ''}
+                                                <span className="font-medium">{event.all_day ? t('dashboard:today.allDay') : formatTime(event.start_time)}</span>
+                                                {event.end_time && !event.all_day ? ` - ${formatTime(event.end_time)}` : ''}
                                                 {' : '}
                                                 <span className="font-semibold">{event.title}</span>
                                                 <span className="text-muted-foreground">

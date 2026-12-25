@@ -238,6 +238,8 @@
     },
     "time": "Fecha y hora",
     "dateTimeValue": "{{date}}, {{time}}",
+    "allDay": "Todo el día",
+    "standby": "De guardia",
     "place": "Lugar",
     "travelTo": "Ida",
     "travelBack": "Vuelta",

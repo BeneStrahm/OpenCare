@@ -17,12 +17,15 @@
   "moreCount_other": "+{{count}} autres",
   "emptyMonth": "Aucun événement ce mois-ci. Tout est calme.",
   "recurring": "Se répète",
+  "allDay": "Toute la journée",
+  "allDayRange": "Du {{from}} au {{to}}",
   "categories": {
     "visit": "Visite",
     "doctor": "Médecin",
     "medical": "Médical",
     "nurse": "Infirmière",
     "aide": "Auxiliaire",
+    "standby": "Astreinte",
     "other": "Autre"
   },
   "dialog": {
@@ -39,6 +42,9 @@
     "date": "Date",
     "startTime": "Heure de début",
     "endTime": "Heure de fin (facultatif)",
+    "lastDay": "Jusqu'au (facultatif)",
+    "allDayHint": "Vaut pour toute la journée, sans heure ni rappel. Pour plusieurs jours, remplissez « Jusqu'au ».",
+    "standbyHint": "L'astreinte vaut toujours pour toute la journée, sans rappel. Pour plusieurs jours, remplissez « Jusqu'au ».",
     "location": "Lieu (facultatif)",
     "locationPlaceholder": "ex. Cabinet du Dr Martin, domicile…",
     "participants": "Participants",
@@ -94,7 +100,57 @@
     "companionNeeded": "Quelqu’un doit accompagner",
     "companionMissing": "Encore ouvert : qui accompagne ?",
     "travelNeeded": "Quelqu’un doit conduire",
-    "driverMissing": "Encore ouvert : qui conduit ?"
+    "driverMissing": "Encore ouvert : qui conduit ?",
+    "hints": {
+      "visit": {
+        "title": "ex. café l'après-midi",
+        "people": "Qui vient en visite ?",
+        "peopleMissing": "Encore ouvert : qui vient en visite ?",
+        "notes": "ex. apporte un gâteau"
+      },
+      "doctor": {
+        "title": "ex. cardiologue, contrôle",
+        "location": "ex. cabinet du Parc, 2e étage",
+        "people": "Qui accompagne chez le médecin ?",
+        "peopleMissing": "Encore ouvert : qui accompagne chez le médecin ?",
+        "takeAlong": "ex. carte vitale, ordonnance, plan de médication",
+        "notes": "ex. venir à jeun"
+      },
+      "medical": {
+        "title": "ex. kinésithérapie, prise de sang",
+        "location": "ex. hôpital, service 3",
+        "people": "Qui accompagne ?",
+        "peopleMissing": "Encore ouvert : qui accompagne ?",
+        "takeAlong": "ex. carte vitale, ordonnance, serviette",
+        "notes": "ex. porter des vêtements confortables"
+      },
+      "nurse": {
+        "title": "ex. soins du matin, pansement",
+        "people": "Qui doit être présent ?",
+        "peopleMissing": "Encore ouvert : qui sera présent ?",
+        "notes": "ex. parler de la nouvelle pommade"
+      },
+      "aide": {
+        "title": "ex. ménage, courses, linge",
+        "people": "Qui doit être présent ?",
+        "peopleMissing": "Encore ouvert : qui sera présent ?",
+        "notes": "ex. nettoyer aussi les fenêtres"
+      },
+      "standby": {
+        "title": "ex. astreinte du week-end",
+        "peopleTitle": "Qui est d'astreinte ?",
+        "people": "Cette personne est responsable les jours choisis. Plusieurs personnes sont possibles.",
+        "notes": "ex. joignable uniquement par téléphone"
+      },
+      "other": {
+        "title": "ex. coiffeur, anniversaire, sortie",
+        "location": "ex. restaurant, domicile",
+        "people": "Qui accompagne ?",
+        "peopleMissing": "Encore ouvert : qui accompagne ?",
+        "takeAlong": "ex. cadeau, veste, lunettes",
+        "notes": "ex. la table est réservée"
+      }
+    }
   },
   "duplicate": "Dupliquer",
   "confirmDelete": "Supprimer cet événement ?",
@@ -111,6 +167,7 @@
     "movedFrom": "Occurrence déplacée, prévue au départ le {{date}}.",
     "moveTitle": "Déplacer cette occurrence",
     "moveDescription": "Choisissez la nouvelle date et la nouvelle heure pour cette date uniquement.",
+    "moveDescriptionAllDay": "Choisissez la nouvelle date, pour ce jour uniquement.",
     "moveLimit": "Le déplacement est possible jusqu'à {{days}} jours avant ou après la date prévue.",
     "keepsDuration": "La durée est conservée.",
     "moveConfirm": "Déplacer"
@@ -130,6 +187,9 @@
     "load": "Impossible de charger les événements.",
     "titleRequired": "Le titre est requis.",
     "startRequired": "La date et l'heure de début sont requises.",
+    "dateRequired": "Veuillez choisir une date.",
+    "untilBeforeStart": "« Jusqu'au » ne peut pas être avant le premier jour.",
+    "standbyPerson": "Veuillez indiquer ci-dessous qui est d'astreinte.",
     "endAfterStart": "L'heure de fin doit être après l'heure de début.",
     "save": "Impossible d'enregistrer cet événement.",
     "delete": "Impossible de supprimer cet événement.",

@@ -19,13 +19,15 @@
   "unreadMessages_other": "{{count}} mensajes sin leer",
   "today": {
     "title": "Hoy",
-    "empty": "Nada previsto hoy. Un día tranquilo."
+    "empty": "Nada previsto hoy. Un día tranquilo.",
+    "allDay": "Todo el día"
   },
   "categories": {
     "visit": "Visita",
     "medical": "Médico",
     "nurse": "Enfermera",
     "aide": "Auxiliar",
+    "standby": "Guardia",
     "other": "Otro"
   },
   "medications": {

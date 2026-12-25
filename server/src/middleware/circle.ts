@@ -45,6 +45,8 @@ export const CIRCLE_ROLES: CircleRole[] = ['admin', 'family', 'professional', 'n
  *   aendern, Fragen hinzufuegen und loeschen, aufnehmen (mit Einwilligung), abspielen
  *   (CONSULTATION_PREPARER_ROLES). Nicht: pruefen, freigeben, Audio loeschen. Nach beiden
  *   Freigaben ist das Gespraech fuer alle gesperrt (isLocked in modules/consultations/routes.ts).
+ * - Bereitschaft (Terminart "standby") bekommt sie nur mit offenem Teambereich zu sehen
+ *   (GET /api/events, withoutHiddenStandby in routes/events.ts).
  * - eigenes Konto (Profil, Sprache, Benachrichtigungen) unter /api/auth und
  *   /api/notifications haengt an keinem Kreis und bleibt unberuehrt.
  */
@@ -362,7 +364,7 @@ export const RECIPIENT_EVENT_TITLE_MAX = 120;
 /** So weit voraus darf die betreute Person einen Termin anlegen. */
 export const RECIPIENT_EVENT_MAX_YEARS = 2;
 
-/** Terminarten, die die betreute Person waehlen darf (E60: alle). Gleiche Liste wie routes/events.ts. */
+/** Terminarten, die die betreute Person waehlen darf (E60: alle ausser Bereitschaft, die tragen admin und family ein). */
 export const RECIPIENT_EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'other'] as const;
 
 const RECIPIENT_TEXT_MAX = 255;

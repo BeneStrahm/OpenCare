@@ -27,6 +27,54 @@ export function shiftClock(clock: string, minutes: number): string {
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Diese Angaben zeigt das Formular nicht bei jeder Kategorie. */
+export interface OptionalFields {
+    location: boolean;
+    takeAlong: boolean;
+    travel: boolean;
+}
+
+const ALL_FIELDS: OptionalFields = { location: true, takeAlong: true, travel: true };
+/** Findet zu Hause statt oder braucht keinen Ort. */
+const NO_EXTRA_FIELDS: OptionalFields = { location: false, takeAlong: false, travel: false };
+
+const CATEGORY_FIELDS: Record<string, OptionalFields> = {
+    visit: NO_EXTRA_FIELDS,
+    nurse: NO_EXTRA_FIELDS,
+    aide: NO_EXTRA_FIELDS,
+    standby: NO_EXTRA_FIELDS,
+    doctor: ALL_FIELDS,
+    medical: ALL_FIELDS,
+    other: ALL_FIELDS,
+};
+
+/** Ganztägig: Bereitschaft immer, Arzttermine nie (gleiche Regel wie isAllDayEvent im Server). */
+export function isAllDayForm(category: string, allDay: boolean): boolean {
+    return category === 'standby' || (category !== 'doctor' && allDay);
+}
+
+/**
+ * Welche Angaben das Formular zeigt. Was schon ausgefüllt ist, bleibt sichtbar, damit beim Wechsel
+ * der Kategorie nichts unbemerkt mitgespeichert wird. Ohne Uhrzeit gibt es keine Fahrt.
+ */
+export function visibleFields(form: {
+    category: string;
+    allDay: boolean;
+    location: string;
+    takeAlong: string;
+    travelNeeded: boolean;
+    travelTo: number | null;
+    travelBack: number | null;
+}): OptionalFields {
+    const fields = CATEGORY_FIELDS[form.category] ?? ALL_FIELDS;
+    const hasTravel = form.travelNeeded || form.travelTo !== null || form.travelBack !== null;
+    return {
+        location: fields.location || form.location.trim() !== '',
+        takeAlong: fields.takeAlong || form.takeAlong.trim() !== '',
+        travel: !isAllDayForm(form.category, form.allDay) && (fields.travel || hasTravel),
+    };
+}
+
 interface PersonOption {
     id: string;
     name: string;
@@ -101,6 +149,7 @@ export interface TimeSlot {
     end_time: string | null;
     travel_to_minutes?: number | null;
     travel_back_minutes?: number | null;
+    all_day?: boolean;
 }
 
 /** Termin ohne Ende zählt für die Konfliktprüfung als 30 Minuten. */
@@ -121,13 +170,14 @@ export function busyRange(slot: TimeSlot): [number, number] {
 
 /**
  * Termine am selben Tag, die sich mit dem neuen Termin überschneiden (Fahrzeit
- * eingerechnet). Der gerade bearbeitete Termin (ignoreId) zählt nicht.
+ * eingerechnet). Der gerade bearbeitete Termin (ignoreId) und ganztägige Termine zählen nicht.
  */
 export function findConflicts<T extends TimeSlot>(candidate: TimeSlot, others: T[], ignoreId?: string | null): T[] {
     const day = candidate.start_time.slice(0, 10);
     const [from, to] = busyRange(candidate);
     return others.filter((other) => {
         if (ignoreId && other.id === ignoreId) return false;
+        if (other.all_day) return false;
         if (other.start_time.slice(0, 10) !== day) return false;
         const [otherFrom, otherTo] = busyRange(other);
         return from < otherTo && otherFrom < to;

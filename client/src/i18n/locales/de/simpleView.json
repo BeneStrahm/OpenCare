@@ -238,6 +238,8 @@
     },
     "time": "Datum und Uhrzeit",
     "dateTimeValue": "{{date}}, {{time}} Uhr",
+    "allDay": "Ganztägig",
+    "standby": "Zuständig",
     "place": "Ort",
     "travelTo": "Hinfahrt",
     "travelBack": "Rückfahrt",

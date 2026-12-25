@@ -253,9 +253,12 @@ export const runMigrations = async () => {
         `ALTER TABLE events ALTER COLUMN companion_needed DROP NOT NULL;`,
         `ALTER TABLE events ALTER COLUMN companion_needed DROP DEFAULT;`,
         `ALTER TABLE events ADD COLUMN IF NOT EXISTS travel_needed BOOLEAN;`,
+        // Ganztägige Termine (00:00 bis 23:59 gespeichert, ohne Uhrzeit angezeigt).
+        `ALTER TABLE events ADD COLUMN IF NOT EXISTS all_day BOOLEAN NOT NULL DEFAULT FALSE;`,
         // E60: neue Terminart "doctor" (Arzt) neben "medical". Bestehende Termine bleiben unveraendert.
+        // Dazu "standby" (Bereitschaft).
         `ALTER TABLE events DROP CONSTRAINT IF EXISTS events_category_check;`,
-        `ALTER TABLE events ADD CONSTRAINT events_category_check CHECK (category IN ('visit', 'medical', 'doctor', 'nurse', 'aide', 'other'));`,
+        `ALTER TABLE events ADD CONSTRAINT events_category_check CHECK (category IN ('visit', 'medical', 'doctor', 'nurse', 'aide', 'standby', 'other'));`,
         // Fork: Aufgaben auch an Personen ohne Konto (freie Namen).
         `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS assigned_names JSONB NOT NULL DEFAULT '[]'::jsonb;`,
         // Stock de medicaments et seuil de renouvellement.

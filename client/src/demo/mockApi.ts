@@ -139,6 +139,7 @@ function expandEvents(c: CircleData, from: Date, to: Date): Json[] {
             start_time: toLocalISO(start),
             end_time: end ? toLocalISO(end) : null,
             occurrence_date: isoDate(start),
+            series_start: ev.start_time,
             is_recurring: recurring,
             members_data: memberIds
                 .map((id) => membersById.get(id))
@@ -1285,7 +1286,7 @@ async function route(method: string, path: string, q: Record<string, string>, bo
     if (path === '/api/events' && method === 'POST') {
         const ev = {
             id: uid(), circle_id: c.id, title: body.title, description: body.description || null,
-            category: body.category || 'other', start_time: body.start_time, end_time: body.end_time || null,
+            category: body.category || 'other', start_time: body.start_time, end_time: body.end_time || null, all_day: body.all_day === true,
             location: body.location || null, rrule: body.rrule || null,
             member_ids: Array.isArray(body.member_ids) ? body.member_ids : [],
             reminder_30min: Boolean(body.reminder_30min), reminder_1hour: Boolean(body.reminder_1hour),

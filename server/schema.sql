@@ -291,16 +291,18 @@ CREATE INDEX idx_prescriptions_circle ON prescriptions(circle_id);
 -- ============================================================
 -- Organisation: calendrier, taches, courses
 -- ============================================================
--- Categories: visit, medical, doctor (Arzt, E60), nurse, aide, other
+-- Categories: visit, medical, doctor (Arzt, E60), nurse, aide, standby (Bereitschaft), other
 CREATE TABLE events (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     circle_id UUID NOT NULL REFERENCES care_circles(id) ON DELETE CASCADE,
     title VARCHAR(255) NOT NULL,
     description TEXT,
     category VARCHAR(20) NOT NULL DEFAULT 'other'
-        CHECK (category IN ('visit', 'medical', 'doctor', 'nurse', 'aide', 'other')),
+        CHECK (category IN ('visit', 'medical', 'doctor', 'nurse', 'aide', 'standby', 'other')),
     start_time TIMESTAMP NOT NULL,
     end_time TIMESTAMP,
+    -- Ganztägig: gespeichert als 00:00 bis 23:59, angezeigt ohne Uhrzeit (eventExtras.ts).
+    all_day BOOLEAN NOT NULL DEFAULT FALSE,
     location TEXT,
     rrule TEXT,
     -- Exceptions d'occurrence d'un evenement recurrent : [{date, action:'skip'}]

@@ -238,6 +238,8 @@
     },
     "time": "Date and time",
     "dateTimeValue": "{{date}}, {{time}}",
+    "allDay": "All day",
+    "standby": "On call",
     "place": "Place",
     "travelTo": "Getting there",
     "travelBack": "Getting back",

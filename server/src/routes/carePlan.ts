@@ -94,6 +94,7 @@ router.get('/', async (req: CircleRequest, res: Response) => {
                     location: event.location ?? null,
                     start_time: toLocalISO(occ.start),
                     end_time: occ.end ? toLocalISO(occ.end) : null,
+                    all_day: event.all_day === true,
                     members: memberIds.map((id) => memberName.get(id)).filter(Boolean),
                     recurring: Boolean(event.rrule),
                 });

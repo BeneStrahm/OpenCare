@@ -45,7 +45,7 @@ export const INTAKE_SOURCES = ['caregiver', 'kiosk', 'phone', 'link'] as const;
 export type IntakeSource = typeof INTAKE_SOURCES[number];
 
 // Categories d'evenements du calendrier
-export const EVENT_CATEGORIES = ['visit', 'medical', 'nurse', 'aide', 'other'] as const;
+export const EVENT_CATEGORIES = ['visit', 'medical', 'doctor', 'nurse', 'aide', 'standby', 'other'] as const;
 export type EventCategory = typeof EVENT_CATEGORIES[number];
 
 // Categories de documents
